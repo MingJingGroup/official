@@ -7,9 +7,9 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; connect-src https://fc-mp-80ef50b6-4838-4618-a67a-e60b50667633.next.bspapp.com; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>明境 ｜ 业务控制台</title>
 <link rel="icon" href="../mark.svg" type="image/svg+xml">
-<link rel="stylesheet" href="main.css">
+<link rel="stylesheet" href="main.css?v=members1">
 <script defer src="../inbox.js?v=2"></script>
-<script defer src="main.js?v=2"></script></head>
+<script defer src="main.js?v=members1"></script></head>
 <body>
 <header><div class="wrap line"><a href="../" class="logo"><img src="../mark.svg" width="40" height="40" alt="">明境</a><span>业务控制台</span>
 <a href="../" class="home">返回官网 ↗</a><button type="button" id="logout" hidden>退出登录</button></div></header>
@@ -18,7 +18,7 @@
  <div class="cover"><small>MINGJING　/　01 — 05</small><div><h1>明境业务台</h1><p>设计　/　科技　/　咨询　/　影视　/　创意</p></div></div>
  <form id="login" autocomplete="off">
   <small>ADMIN ACCESS</small><h2>管理员登录</h2>
-  <p>使用本机保存的管理员密钥查看客户咨询与住宅需求包。</p>
+  <p>使用本机保存的管理员密钥查看客户咨询、住宅需求包和注册用户。</p>
   <label for="key">管理员密钥</label>
   <input id="key" type="password" placeholder="粘贴密钥或选择下方文件" autocomplete="off" maxlength="100" required>
   <button id="pick" type="button">从本机选择密钥文件</button><input hidden type="file" accept=".txt,text/plain" id="keyFile">
@@ -28,6 +28,17 @@
  </form>
 </section>
 <section id="board" hidden>
+ <div id="switcher"><button id="inboxTab" aria-pressed="true">业务收件</button><button id="usersTab" aria-pressed="false">注册用户管理</button></div>
+ <section id="users" hidden>
+  <div class="line intro"><div><small>MEMBERS　/　明境</small><h1>注册用户</h1></div><div class="numbers">累计注册 <strong id="registered"></strong> 已停用 <strong id="blocked"></strong></div></div>
+  <div class="panel">
+   <form id="searchUsers" class="line tools" autocomplete="off"><input type="email" id="lookup" placeholder="输入完整邮箱精确查找" aria-label="注册邮箱" maxlength="254"><select id="filterUsers" aria-label="账号状态"><option value="">全部账号</option><option value="disabled">已停用</option></select><button>查询</button><button type="button" id="resetUsers">重置</button></form>
+   <p class="fine">仅显示脱敏邮箱。历史用户下次登录后补充显示，仍可用完整邮箱查询。</p>
+   <p role="status" id="userMsg"></p><div id="people"></div>
+   <div class="line pager"><span id="userCount"></span><button id="prevUsers">上一页</button><button id="nextUsers">下一页</button></div>
+  </div>
+ </section>
+ <div id="inboxView">
  <div class="line intro"><div><small>OVERVIEW　 /　 MINGJING</small><h1>业务总览</h1></div>
  <div class="numbers"><span id="scope">未归档</span> <strong id="total"></strong> 待跟进 <strong id="pending"></strong></div></div>
  <nav id="modules" aria-label="选择板块"></nav>
@@ -38,7 +49,7 @@
  <div id="rows"></div>
  <div class="line pager"><span id="page"></span><button id="prev">上一页</button><button id="next">下一页</button></div>
  </div>
- <p class="fine">仅展示已收齐的资料。客户信息和下载的需求包请私下保管。</p>
+ <p class="fine">仅展示已收齐的资料。客户信息和下载的需求包请私下保管。</p></div>
 </section>
 </main>
 <dialog id="drawer" aria-labelledby="title">

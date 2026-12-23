@@ -14,7 +14,7 @@ box.innerHTML=`<style>
 #mjAccount [hidden]{display:none}#mjAccount [data-close]{float:right;background:none;color:inherit;font-size:23px;padding:0 6px}
 #mjAccount [type=submit]{width:100%}#mjAccount [role=status]{color:#945322}
 .mjLogin{display:inline-block;font-size:14px;margin:8px 0}
-</style><button data-close aria-label="关闭">×</button><small>明境　/　图纸资料</small><h2 id="mjTitle">登录后免费下载</h2><form><p>首次验证自动注册。邮箱用于登录验证，系统保存账号标识与下载记录。登录仅在本标签页有效，最长 24 小时。</p><label>邮箱<input type="email" required autocomplete="email" placeholder="请输入邮箱"></label><label>邮箱验证码</label><div style="display:flex;gap:8px;align-items:baseline"><input aria-label="邮箱验证码" style="flex:1;min-width:0" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required><button type="button" data-send>获取验证码</button></div><button type="submit">注册 / 登录</button></form><p role="status"></p><button data-out hidden>退出登录</button><a hidden style="color:#175746;text-decoration:underline">保存文件</a>`;
+</style><button data-close aria-label="关闭">×</button><small>明境　/　图纸资料</small><h2 id="mjTitle">登录后免费下载</h2><form><p>首次验证自动注册。邮箱用于登录验证，系统保存账号标识、脱敏邮箱、登录时间与下载记录。登录仅在本标签页有效，最长 24 小时。</p><label>邮箱<input type="email" required autocomplete="email" placeholder="请输入邮箱"></label><label>邮箱验证码</label><div style="display:flex;gap:8px;align-items:baseline"><input aria-label="邮箱验证码" style="flex:1;min-width:0" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required><button type="button" data-send>获取验证码</button></div><button type="submit">注册 / 登录</button></form><p role="status"></p><button data-out hidden>退出登录</button><a hidden style="color:#175746;text-decoration:underline">保存文件</a>`;
 box.setAttribute('aria-labelledby','mjTitle');document.body.append(box);
 const $=s=>box.querySelector(s),form=$('form'),[mail,code]=form.querySelectorAll('input'),send=$('[data-send]'),out=$('[data-out]'),msg=$('[role=status]'),save=$('a');
 let task,busy=false,url,packing=false,stop;
@@ -78,7 +78,7 @@ document.addEventListener('click',e=>{
   if(!(await request('check')).ok)throw Error('请重新登录');
   stop=new AbortController();
   try{
-   const {build}=await import(new URL('pack.js?v=1',site));
+   const {build}=await import(new URL('pack.js?v=members1',site));
    const zip=await build(site,readFile,stop.signal,t=>msg.textContent=t);
    deliver(zip,'明境-原木家宅-全套素材.zip')
   }finally{stop.abort();stop=null}

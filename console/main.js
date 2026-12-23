@@ -12,7 +12,83 @@
     for(const name of ['section','title','meta','who','phone','wx','message','notice','fault','fileState'])$(name).textContent='';
     $('note').value='';$('save').disabled=false;$('download').disabled=false;
   }
+  let epoch=0,start=0,query='';
+  function tab(users){
+    ++epoch;
+    $('users').hidden=!users;$('inboxView').hidden=users;
+    $('usersTab').setAttribute('aria-pressed',String(users));$('inboxTab').setAttribute('aria-pressed',String(!users));
+    $('people').replaceChildren();$('searchUsers').reset();query='';start=0;
+    for(const id of ['registered','blocked','userCount','userMsg'])$(id).textContent='';
+    if(users)loadMembers();
+  }
+  async function memberCall(data){
+    const r=await fetch('https://fc-mp-80ef50b6-4838-4618-a67a-e60b50667633.next.bspapp.com/mingjing-member-v1',{
+      method:'POST',redirect:'error',credentials:'omit',cache:'no-store',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({...data,admin}),signal:AbortSignal.timeout(30000)});
+    if(!r.ok)throw Error(r.status===401?'管理员验证失败，请重新登录。':'操作失败，请刷新重试。');
+    return r.json()
+  }
+  function button(title,fn){
+    const b=element('button',title);b.onclick=fn;return b
+  }
+  function person(m,ticket){
+    const row=element('div','');row.className='person';
+    function cell(title,value){
+      const d=element('div','');d.append(element('small',title),element('span',value||'暂无记录'));row.append(d)
+    }
+    const id=receipt(m.id);
+    cell((m.disabled?'已停用':'正常')+' · '+id,m.mask||'历史账号');
+    cell('注册时间',timestamp(m.created));cell('最近登录',m.last&&timestamp(m.last));
+    const tools=element('div',''),history=element('div','');history.className='history';history.hidden=true;
+    async function show(offset){
+      history.replaceChildren('正在读取…');
+      try{
+        const data=await memberCall({action:'memberHistory',id:m.id,offset});
+        if(ticket!==epoch)return;
+        history.replaceChildren(element('b','下载请求 · '+data.count+' 条'),element('small','按文件发起次数统计，整包会产生多条记录，不代表保存成功。'));
+        for(const item of data.rows)history.append(element('p',timestamp(item.created)+'　'+item.file));
+        if(offset)history.append(button('上一页',()=>show(offset-20)));
+        if(offset+20<data.count)history.append(button('下一页',()=>show(offset+20)))
+      }catch{history.textContent='记录读取失败，请收起后重试。'}
+    }
+    const toggle=button('下载记录',()=>{
+      history.hidden=!history.hidden;toggle.textContent=history.hidden?'下载记录':'收起记录';
+      if(!history.hidden)show(0)
+    });
+    const change=button(m.disabled?'恢复账号':'停用账号',async()=>{
+      if(!confirm((m.disabled?'恢复账号后需重新登录':'停用后将无法登录和下载，原会话失效')+'。确认操作会员 '+id+'？'))return;
+      change.disabled=true;
+      try{
+        await memberCall({action:'memberStatus',id:m.id,disabled:!m.disabled});
+        if(ticket===epoch)loadMembers(m.disabled?'已恢复账号':'已停用账号')
+      }catch{if(ticket===epoch)$('userMsg').textContent='未确认变更结果，请重新查询。';change.disabled=false}
+    });
+    if(!m.disabled)change.className='warn';
+    tools.append(toggle,change);row.append(tools,history);return row
+  }
+  async function loadMembers(notice=''){
+    const ticket=++epoch;
+    $('people').replaceChildren();$('userMsg').textContent='正在读取…';$('userCount').textContent='';
+    $('prevUsers').disabled=$('nextUsers').disabled=true;
+    try{
+      const data=await memberCall({action:'members',email:query,status:$('filterUsers').value,offset:start});
+      if(ticket!==epoch)return;
+      if(!data.rows.length&&start){start=0;return loadMembers(notice)}
+      $('registered').textContent=data.total;$('blocked').textContent=data.disabled;
+      $('userMsg').textContent=notice||(!data.count?'没有匹配的注册用户。':'');
+      $('userCount').textContent='共 '+data.count+' 人 · 第 '+(start/20+1)+' 页';
+      $('people').replaceChildren(...data.rows.map(m=>person(m,ticket)));
+      $('prevUsers').disabled=!start;$('nextUsers').disabled=start+20>=data.count
+    }catch{if(ticket===epoch)$('userMsg').textContent='用户读取失败，请重新查询或登录。'}
+  }
+  $('usersTab').onclick=()=>tab(true);$('inboxTab').onclick=()=>tab(false);
+  $('resetUsers').onclick=()=>tab(true);
+  $('searchUsers').onsubmit=e=>{e.preventDefault();query=$('lookup').value.trim();start=0;loadMembers()};
+  $('filterUsers').onchange=()=>$('searchUsers').requestSubmit();
+  $('prevUsers').onclick=()=>{start=Math.max(0,start-20);loadMembers()};
+  $('nextUsers').onclick=()=>{start+=20;loadMembers()};
   function logout(){
+    tab(false);
     ++serial;admin=module='';offset=0;
     if(drawer.open)drawer.close();
     clearDetail();
