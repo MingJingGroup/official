@@ -7,9 +7,9 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; connect-src https://fc-mp-80ef50b6-4838-4618-a67a-e60b50667633.next.bspapp.com; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>明境 ｜ 业务控制台</title>
 <link rel="icon" href="../mark.svg" type="image/svg+xml">
-<link rel="stylesheet" href="main.css?v=members1">
+<link rel="stylesheet" href="main.css?v=members2">
 <script defer src="../inbox.js?v=2"></script>
-<script defer src="main.js?v=members1"></script></head>
+<script defer src="main.js?v=members2"></script></head>
 <body>
 <header><div class="wrap line"><a href="../" class="logo"><img src="../mark.svg" width="40" height="40" alt="">明境</a><span>业务控制台</span>
 <a href="../" class="home">返回官网 ↗</a><button type="button" id="logout" hidden>退出登录</button></div></header>
@@ -33,7 +33,7 @@
   <div class="line intro"><div><small>MEMBERS　/　明境</small><h1>注册用户</h1></div><div class="numbers">累计注册 <strong id="registered"></strong> 已停用 <strong id="blocked"></strong></div></div>
   <div class="panel">
    <form id="searchUsers" class="line tools" autocomplete="off"><input type="email" id="lookup" placeholder="输入完整邮箱精确查找" aria-label="注册邮箱" maxlength="254"><select id="filterUsers" aria-label="账号状态"><option value="">全部账号</option><option value="disabled">已停用</option></select><button>查询</button><button type="button" id="resetUsers">重置</button></form>
-   <p class="fine">仅显示脱敏邮箱。历史用户下次登录后补充显示，仍可用完整邮箱查询。</p>
+   <p class="fine">完整邮箱仅供管理员核对账号。旧账号在新版页面重新验证后补全邮箱。</p>
    <p role="status" id="userMsg"></p><div id="people"></div>
    <div class="line pager"><span id="userCount"></span><button id="prevUsers">上一页</button><button id="nextUsers">下一页</button></div>
   </div>

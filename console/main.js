@@ -36,8 +36,8 @@
     function cell(title,value){
       const d=element('div','');d.append(element('small',title),element('span',value||'暂无记录'));row.append(d)
     }
-    const id=receipt(m.id);
-    cell((m.disabled?'已停用':'正常')+' · '+id,m.mask||'历史账号');
+    const id=m.id;
+    cell((m.disabled?'已停用':'正常')+' · '+id,m.email||(m.mask?m.mask+' · 待重新验证':'邮箱待重新验证'));
     cell('注册时间',timestamp(m.created));cell('最近登录',m.last&&timestamp(m.last));
     const tools=element('div',''),history=element('div','');history.className='history';history.hidden=true;
     async function show(offset){
