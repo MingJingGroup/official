@@ -1,0 +1,620 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="light">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data: blob:; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; connect-src https://fc-mp-80ef50b6-4838-4618-a67a-e60b50667633.next.bspapp.com; form-action 'none'; base-uri 'none'">
+<title>设计我的家 · 明境设计</title>
+<style>
+*{box-sizing:border-box}html{scroll-padding:24px 0 112px}body{--ink:#243732;--ink2:#54645e;--green:#15584c;--soft:#e8f2ed;--line:#dedfd6;--accent:#925733;--paper:#fffefa;--bad:#a33b27;margin:0;background:#f6f5f0;color:var(--ink);font:15px/1.62 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+a,button{color:var(--green);text-decoration:none}
+input,button,textarea{font:inherit}button,.upload{cursor:pointer}button{border:0;background:transparent;padding:0}button:disabled{opacity:.65;cursor:wait}button,input,textarea,.upload,a{touch-action:manipulation}button,a,.upload{transition:background .18s,border-color .18s}
+:focus-visible,.upload:focus-within{outline:3px solid #77b7a9;outline-offset:3px}
+header{border-bottom:1px solid #e1e1d9;background:var(--paper)}
+.bar,main{width:min(1140px,92%);margin:auto}.bar,.brand,.row, .summaryItem,.file,.zone,.step,.actions{display:flex;align-items:center}
+.bar,.summaryItem,.row{justify-content:space-between;gap:10px}
+.bar{height:74px}.brand{gap:12px;font-weight:650;font-size:19px}.brand svg{width:37px;display:block}.brand span{color:#72807a;font-size:14px;font-weight:400;border-left:1px solid var(--line);padding-left:16px;margin-left:5px}
+a:hover{text-decoration:underline}.back{font-size:14px}main{padding:38px 0 55px}
+h1,h2,p,h3{margin:0}h1,h2,.serif{font-family:"Songti SC","STSong","Noto Serif CJK SC",serif;font-weight:600;letter-spacing:.025em}
+h1{font-size:clamp(31px,4vw,44px);line-height:1.35;margin:0 0 8px}h2{font-size:24px;line-height:1.38}h3,.field>span,legend{font-weight:600;font-size:15px}p,.muted,small{color:var(--ink2)}.top{margin:0 0 26px}.top p{font-size:16px}
+form{display:grid;grid-template-columns:minmax(0,1fr) 344px;align-items:start;gap:26px}.fields{display:grid;gap:18px;min-width:0}
+.card{border-radius:20px;background:var(--paper);border:1px solid var(--line);padding:28px 30px;min-width:0}
+.step{gap:12px;margin-bottom:20px}.step>span{font:italic 23px Georgia;color:var(--accent);border-right:1px solid var(--line);padding-right:14px}
+.step+p{margin:-11px 0 18px;font-size:14px}.badge{font-size:12px;padding:2px 8px;border-radius:5px;color:var(--accent);background:#f6ebe0;align-self:center;font-weight:500;margin-left:4px;display:inline-block;vertical-align:2px}
+.upload{position:relative;display:flex;align-items:center;justify-content:center;text-align:center;min-height:155px;flex-direction:column;border:1.5px dashed #80a79a;background:#f3f8f4;border-radius:13px;gap:5px;overflow:hidden;padding:18px;color:var(--green)}
+.upload strong{font-weight:600;font-size:16px}.upload svg{width:34px;height:34px;margin-bottom:4px;flex:none}.upload:hover,.upload.drag{background:#e6f1ea;border-color:var(--green)}
+.upload input{position:absolute;opacity:0;width:100%;height:100%;inset:0;cursor:pointer}.upload input::file-selector-button{cursor:pointer}
+.upload small,small,.foot{font-size:13px;line-height:1.6}.zone{margin-bottom:10px;gap:7px}.zone small{color:#61706b}.optional{margin-top:20px;padding-top:18px;border-top:1px solid #e9e7de}
+.minor{flex-direction:row;gap:13px;text-align:left;justify-content:flex-start;min-height:80px;padding:13px 18px;background:#faf9f5;border-color:#c6c8bc}.minor b{font-weight:550;display:block}.minor svg{width:24px;height:24px;margin:0}.minor .plus{margin-left:auto;font-size:24px;line-height:1}
+.file{min-width:0;gap:12px;padding:10px 0;border-bottom:1px solid #ebece6}.file>div{flex:1;min-width:0}.file b{display:block;overflow-wrap:anywhere;font-weight:500}.file img,.ext{width:62px;height:49px;flex:none;border:1px solid var(--line);border-radius:6px;object-fit:contain;background:white}.ext{color:#845034;display:grid;place-items:center;padding:0;font-weight:650;font-size:12px}.file button{font-size:14px;min-height:42px;padding:0 4px}.file .remove{color:#9a442c}
+.foot{margin-top:12px}fieldset{min-width:0;border:none;padding:0;margin:0}legend{padding:0;margin:0 0 11px}.tags{display:flex;gap:9px 8px;flex-wrap:wrap;margin:0 0 11px}.tags button{transition:none;min-height:40px;background:#fffefa;padding:8px 15px;line-height:1.5;border:1px solid #d8ddd4;border-radius:99px;color:#384943;font-size:14px}.tags button:hover{background:#f2f6f1;border-color:#689786}
+.tags button[aria-pressed=true]{background:var(--green);color:#fff;border-color:var(--green)}
+.tags button[aria-pressed=true]::before{content:'✓ ';font-size:12px}fieldset+fieldset{margin-top:24px}
+.field{display:flex;flex-direction:column;gap:7px;min-width:0}.field small,legend small{font-weight:400;color:var(--ink2)}
+input:not([type=file]),textarea{width:100%;border-radius:9px;border:1px solid #d6dbd3;background:white;color:var(--ink);line-height:1.5;padding:11px 13px;min-width:0;font-size:16px}input::placeholder,textarea::placeholder{color:#79847c;font-size:14px}textarea{min-height:100px;resize:vertical;display:block}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.wide{grid-column:1/-1}.space{margin-top:21px}
+.err{font-size:14px;color:var(--bad);margin-top:8px;overflow-wrap:anywhere}.err:empty{display:none}input[aria-invalid=true],.upload.invalid{border-color:var(--bad)}.smalltxt{font-size:14px}
+aside{position:sticky;top:18px;min-width:0}.receipt{padding:0;overflow:hidden;box-shadow:0 7px 25px #183f3105}.receipt img{width:100%;height:147px;object-fit:cover;object-position:50% 65%;display:block}.summary{padding:22px 23px 24px}.summary h2{font-size:21px;margin-bottom:12px}.summaryItem{font-size:14px;padding:9px 0;align-items:flex-start}.summaryItem span:first-child{flex:none;color:var(--ink2)}.summaryItem b{font-weight:500;text-align:right;overflow-wrap:anywhere}.summaryItem .ready{color:var(--green);font-weight:600}.summaryItem+.summaryItem{border-top:1px solid #edede5}.tip{background:#f5f3ea;border-radius:11px;padding:14px;margin:11px 0 17px;font-size:14px;color:#574739}
+.tip strong{display:block;font-weight:600;margin-bottom:4px}.submit,.solid,.outline{border-radius:11px;width:100%;font-weight:600;font-size:16px;line-height:1.4;padding:14px 12px}.submit,.solid{color:#fff;background:var(--green)}.submit:hover,.solid:hover{background:#103d35}.submit span{margin-left:8px}.outline{background:transparent;border:1px solid #447769}.shield{margin-top:13px;text-align:center;font-size:13px}
+.lock{display:inline-block;width:14px;height:14px;vertical-align:-2px;margin-right:4px}footer{margin-top:24px;text-align:center;color:#6b776f;font-size:13px}
+dialog{padding:26px;max-width:min(94%,480px);border:1px solid var(--line);border-radius:18px;background:var(--paper);color:inherit;max-height:93dvh}dialog::backdrop{background:#12292285;backdrop-filter:blur(3px)}
+dialog p{margin:12px 0;font-size:15px}dialog strong{color:var(--green);overflow-wrap:anywhere}.actions{flex-direction:column;gap:10px;margin:16px 0 0}.actions button{padding:12px}.close{font-size:14px;min-width:44px;min-height:38px}.preview{max-width:94vw;width:860px;padding:12px}.preview img{display:block;margin:auto;max-width:100%;max-height:73vh}.preview .row{padding:0 4px 9px}.preview strong{font-size:14px}
+[hidden]{display:none!important}.mobileCount{display:none}
+@media(max-height:785px) and (min-width:901px){aside{top:10px}.receipt img{height:104px}.summary{padding:16px 20px}.summaryItem{padding:6px 0}.tip{margin:8px 0 12px}}
+@media(max-width:1000px){form{grid-template-columns:minmax(0,1fr) 300px;gap:20px}.card:not(.receipt){padding:23px}}
+@media(max-width:900px){
+.bar{height:64px}.brand{font-size:18px;gap:9px}.brand svg{width:33px}.brand span{padding-left:11px;margin-left:2px}.top{margin-bottom:20px}.top p{font-size:14px}main{padding:26px 0 calc(100px + env(safe-area-inset-bottom))}form{display:block}.fields{gap:15px}aside{position:static;margin-top:15px}.receipt img,.shield{display:none}.summary{padding:20px}.tip{margin:12px 0 0}
+.dock{position:fixed;inset:auto 0 0;z-index:4;background:#fffefaed;border-top:1px solid var(--line);backdrop-filter:blur(12px);padding:12px 4% calc(12px + env(safe-area-inset-bottom));display:flex;gap:12px;align-items:center}.mobileCount{display:block;flex:1;font-size:13px}.submit{width:auto;flex-shrink:0;padding:13px 22px}.dock .err{position:absolute;bottom:100%;right:0;left:0;background:#fff7ee;padding:6px 4%}
+}
+@media(max-width:560px){
+.card,.card:not(.receipt){border-radius:16px}.card:not(.receipt){padding:20px 17px}.step{gap:10px;margin-bottom:17px}.step>span{font-size:20px;padding-right:10px}h2{font-size:21px}.upload{min-height:143px;padding:15px 12px}.minor{min-height:70px;padding:12px;gap:9px}.minor small{font-size:12px}.optional{margin-top:16px;padding-top:15px}.foot{font-size:12px}.tags{gap:8px}.tags button{font-size:13px;padding:8px 12px}.grid{grid-template-columns:1fr;gap:14px}.file{gap:8px}.file img,.ext{width:49px;height:44px}.file b{font-size:13px}.brand span{display:none}.submit{font-size:15px;padding:13px 16px}.back{font-size:13px}dialog{padding:20px}
+}
+.inspire,.snippets,#shuffle{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.inspire{background:#f6f1e6;border-radius:12px;padding:9px 12px;margin:0 0 20px;font-size:14px;color:#814423}
+#shuffle{background:#99512d;color:white;min-height:43px;padding:8px 15px;border-radius:9px;font-weight:600}
+#picked:empty:before{content:'随机选风格和布局，保留手选内容';font-size:13px}
+#undoPick{font-size:13px;text-decoration:underline;text-underline-offset:4px;margin-left:auto;min-height:38px}
+.ideas{min-width:0}.snippets{margin-top:8px;gap:6px}
+.snippets button{border-radius:7px;font-size:13px;padding:6px 10px;line-height:1.5;background:#f1f3ed;min-height:35px;text-align:left}
+.snippets button::before{content:'＋';margin-right:3px}.snippets button[aria-pressed=true]{background:#d9e9e0;color:#174f46}
+.snippets button[aria-pressed=true]::before{content:'✓ '}.snippets button:hover{box-shadow:inset 0 0 0 1px #7b9e95}
+@media(max-width:540px){.inspire{padding:10px}#picked{flex:1;min-width:100px;font-size:13px}.snippets button{min-height:39px}}
+#culture{background:linear-gradient(125deg,#f8f6ee,#fffefb 58%)}
+#culture .choice,.modes,.elements,.modes label{display:flex;gap:10px;align-items:center}
+#culture .choice{font-size:15px;cursor:pointer;font-weight:550;color:var(--green);line-height:1.7}
+#culture input[type=checkbox],#culture input[type=radio]{width:19px;height:19px;accent-color:var(--green);margin:0;flex-shrink:0;padding:0;cursor:pointer}
+#culture fieldset{margin-top:20px}#culture .grid{gap:12px}
+#culture .grid .foot{margin:0}
+#culture input[type=date],#culture input[type=time]{min-height:48px;max-width:100%;appearance:none}
+.modes,.elements{flex-wrap:wrap;gap:9px}
+.modes label{cursor:pointer;margin-bottom:12px;font-size:15px;min-height:36px}
+.elements button{border:1px solid #d5dace;border-radius:22px;padding:7px 13px;min-height:42px;font-size:14px}
+.elements button[aria-pressed=true]{background:var(--green);color:white}
+.inspiration{border-left:3px solid #a06b42;background:#f5f0e5;padding:13px 16px;color:#63482e;line-height:1.85;font-size:14px;margin-top:17px}
+#privateNotice{font-size:14px;color:#8d4127}
+@media(max-width:560px){#culture .step{gap:7px}#culture h2{font-size:18px}.modes,.elements{gap:6px}.modes label{font-size:13px;gap:5px}.elements button{padding:6px 11px}}
+
+.intake-nav,.business-card{display:flex;align-items:center;gap:20px;font-size:14px}
+.intake-nav a:last-child{font-weight:600;background:#e7efe8;border-radius:30px;padding:10px 14px}
+#designer{margin-top:20px;border-radius:20px;background:#fffefa;border:1px solid var(--line);padding:12px 22px}
+.business-card img{width:144px;display:block;border-radius:12px}
+.business-card small,.business-card a{display:block;overflow-wrap:anywhere}
+.business-card a{line-height:1.9}.business-card b{font-size:18px}.business-card small{margin:5px 0 8px}
+#done .business-card{margin-top:16px;border-top:1px solid #dbdcd3;padding-top:12px}
+@media(max-width:630px){.intake-nav{gap:10px;font-size:13px}.intake-nav a:first-child{display:none}.intake-nav a:last-child{padding:8px}.brand span{display:none}.business-card{gap:12px}.business-card img{width:112px}.business-card b{font-size:16px}#designer{padding:12px}}
+@media(max-width:375px){.business-card{flex-direction:column;text-align:center;gap:2px}.business-card img{width:140px}}
+
+ .send-privacy{border-top:1px solid var(--line);margin-top:18px;padding-top:18px}
+.send-privacy label{display:flex;gap:10px;align-items:flex-start;cursor:pointer}
+#agreeSend{width:20px;height:20px;padding:0;flex-shrink:0;margin:2px 0;accent-color:var(--green)}
+.send-privacy p{font-size:13px;margin:7px 0 0 30px;color:#54665c}
+#localZip{font-size:14px;margin-top:10px;padding:10px 4px}
+#delivery{font-weight:600;color:#155b4c;overflow-wrap:anywhere}
+#progress{width:100%;height:9px;accent-color:var(--green)}
+@media(max-width:900px){.dock{gap:8px}.dock .submit,.dock #localZip{width:auto;flex:1;padding:13px 2px;margin:0;font-size:14px}.dock .mobileCount{display:none}}
+</style></head>
+<body>
+<header><div class="bar"><div class="brand"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" fill="#174f46" rx="14"/><path d="M13 51V26L32 12L51 26V51H35V35H13M25 51H13" stroke="#f7e3c4" fill="none" stroke-width="3.7"/></svg>明境设计<span>设计我的家</span></div><nav class="intake-nav"><a href="../">明境官网</a><a href="../dongmazhai-home/">返回看房</a><a href="#designer">联系设计师</a></nav></div></header>
+<main>
+<div class="top"><h1>从你的户型开始</h1><p>上传户型图，说说你喜欢的家。可直接提交给明境设计，也可只下载 ZIP，自己用微信发送。</p></div>
+<form id="request" novalidate>
+<div class="fields">
+<section class="card"><div class="step"><span>01</span><h2>上传图纸</h2></div>
+<div class="zone"><h3>原始户型图 <span class="badge">必传</span></h3></div>
+<label class="upload" id="planBox"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.7" aria-hidden="true"><path d="M5 21v5a2 2 0 0 0 2 2h18a2 2 0 0 0 2-2v-5M8 12l8-8 8 8m-8-8v17"/></svg><strong id="planCall">点击选择或拖入户型图</strong><small>支持多张图片、PDF 或 CAD 图纸</small><input id="plan" aria-label="上传原始户型图" aria-required="true" aria-describedby="planHint planError" type="file" multiple accept=".pdf,.jpg,.jpeg,.png,.webp,.heic,.heif,.dwg,.dxf"></label>
+<div id="planList"></div><div class="err" id="planError" role="alert"></div>
+<p id="planHint" class="foot">请上传完整、清晰的图纸，尽量带尺寸。房间和门窗位置由设计端识别，无需逐项填写。</p>
+<div class="zone optional"><h3>门窗设计图或参数表</h3><small>选填</small></div>
+<label class="upload minor" id="windowBox"><svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><rect x="4" y="3.5" width="20" height="21" rx="2"/><path d="M4 10h20M14 10v14.5M9 16v2m10-2v2"/></svg><span><b>添加门窗资料</b><small>图片、PDF、CAD、Excel 均可</small></span><span class="plus">＋</span><input id="window" aria-label="上传门窗资料" aria-describedby="windowError" type="file" multiple accept=".pdf,.jpg,.jpeg,.png,.webp,.heic,.heif,.dwg,.dxf,.xls,.xlsx"></label>
+<div id="windowList"></div><div id="windowError" role="alert" class="err"></div>
+<p class="foot">每份文件不超过 50 MB，合计不超过 100 MB。请先遮挡图纸上的住址等隐私信息。</p>
+</section>
+<section class="card">
+<div class="step"><span>02</span><h2>喜欢怎样的家</h2></div>
+<p>可以多选或手写。点击常用短句就能填入，再按自己的习惯修改。</p>
+<div class="inspire"><button id="shuffle" type="button"><svg width="19" height="19" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h2c5 0 8 14 13 14h3m-3-3 3 3-3 3M3 19h2c2 0 3-2 5-4.5M14 9c1.5-2.5 2.5-4 4-4h3m-3-3 3 3-3 3"/></svg>随机搭配</button><span id="picked" role="status"></span><button hidden id="undoPick" type="button">撤回随机选择</button></div>
+<fieldset><legend>整体风格</legend><div class="tags" id="styles"></div><input maxlength="180" type="text" id="styleText" aria-label="自定义整体风格" placeholder="也可以手写，如原木搭配中古家具"></fieldset>
+<fieldset><legend>客厅布局</legend><div class="tags" id="layouts"></div><input maxlength="180" type="text" id="layoutText" aria-label="自定义客厅布局" placeholder="也可以手写，如大长桌旁放两张三人沙发"></fieldset>
+<label class="field space"><span>日常使用和特别要求</span><textarea id="needs" maxlength="3600" placeholder="例如两人居家办公，书房要放双屏。客厅想多留一点孩子活动的空间。"></textarea></label>
+</section>
+<section class="card">
+<div class="step"><span>03</span><h2>房屋与预算</h2><small>选填</small></div>
+<div class="grid">
+<label class="field"><span>常住人数</span><input id="people" maxlength="80" placeholder="如两位大人、一个孩子"></label>
+<label class="field"><span>层高 <small>米</small></span><input id="height" inputmode="decimal" maxlength="6" placeholder="如 3.9，不确定可留空" aria-describedby="heightError"><span class="err" id="heightError" role="alert"></span></label>
+<label class="field"><span>预算与范围</span><input id="budget" maxlength="110" placeholder="如 20 万，含家具家电"></label>
+<label class="field"><span>灯光偏好</span><input id="light" maxlength="110" placeholder="如暖白光，尽量少用筒灯"></label>
+<label class="field wide"><span>现状与保留要求</span><textarea id="keep" maxlength="2000" placeholder="说说已经做好的部分、想保留的家具，或哪些地方绝对不能动。"></textarea></label>
+</div>
+</section>
+<section class="card" id="culture" aria-labelledby="cultureTitle">
+<div class="step"><span>＋</span><h2 id="cultureTitle">生辰八字与家居陈设</h2><small>选填</small></div>
+<p>想把传统五行意象融入家里，可以选择这项服务。设计师将结合户型说明家具、摆件放在哪里，为什么这样选，以及有哪些替代方案。跳过不影响设计。</p>
+<label class="choice"><input id="optIn" type="checkbox" aria-controls="cultureFields" aria-expanded="false" autocomplete="off"><span>我愿意提供本人的生辰信息，用于本次住宅陈设建议</span></label>
+<div id="cultureFields" hidden>
+<p class="foot">生辰会写入需求包。在线提交时，明境设计将一并收到。本地 ZIP 未加密，请私下保管。关闭选项可清空本页生辰内容，已下载的文件不会改变。</p>
+<fieldset><legend>选择一种填写方式</legend>
+<div class="modes"><label><input type="radio" name="entryMode" id="solarMode" value="solar" autocomplete="off" checked>公历出生时间</label><label><input type="radio" name="entryMode" id="pillarsMode" value="pillars" autocomplete="off">已有四柱八字</label></div>
+<div class="grid" id="solarBox">
+<label class="field"><span>公历出生日期</span><input type="date" min="0001-01-01" id="birthDate" aria-describedby="cultureError" autocomplete="off"></label>
+<label class="field"><span>出生地当地时间 <small>不详可留空</small></span><input type="time" id="birthTime" aria-describedby="cultureError" autocomplete="off"></label>
+<p class="wide foot">按当地民用日期、零点换日，参考日干和已知时辰。不排完整命盘，不确定的时间请留空。若已有按节气或真太阳时排好的四柱，请用另一种方式。</p>
+</div>
+<div id="pillarsBox" hidden>
+<label class="field"><span>年柱　月柱　日柱　时柱</span><input id="pillars" type="text" maxlength="40" spellcheck="false" autocomplete="off" placeholder="按年、月、日、时依次填写八个字" aria-describedby="cultureError"></label>
+<p class="foot">每柱一组天干地支，四组可用空格分隔。不需要再填生日。</p>
+</div>
+</fieldset>
+<fieldset><legend>希望突出的五行意象 <small>可选</small></legend>
+<div class="elements" id="elements"></div>
+<p class="foot">已有喜欢的元素可直接选，优先于日干取意。仅作民俗与审美参考，不推断吉凶，不改变原始户型。</p>
+</fieldset>
+<div class="inspiration" role="status" id="cultureIdea" hidden></div>
+<div class="err" role="alert" id="cultureError"></div>
+</div>
+</section>
+<section class="card" id="contact">
+<div class="step"><span>04</span><h2>怎么联系你</h2></div>
+<p>手机号和微信号至少填一个，方便设计师确认细节。</p>
+<div class="grid">
+<label class="field wide"><span>称呼 <small>选填</small></span><input id="person" maxlength="50" autocomplete="name" placeholder="怎么称呼你"></label>
+<label class="field"><span>手机号</span><input id="phone" maxlength="26" type="tel" autocomplete="tel" placeholder="请输入手机号" aria-describedby="contactError"></label>
+<label class="field"><span>微信号</span><input id="weixin" maxlength="60" type="text" autocapitalize="none" spellcheck="false" placeholder="请输入微信号" aria-describedby="contactError"></label></div>
+<div id="contactError" role="alert" class="err"></div><div class="send-privacy"><label><input id="agreeSend" type="checkbox" autocomplete="off"><span>我同意明境设计接收并保存需求包，用于沟通与住宅设计。</span></label>
+<p>在线提交会把联系方式、所选图纸、需求及自愿填写的生辰发送至明境的 uniCloud 后台。可联系设计师申请删除。只下载无需勾选，资料留在本机。</p></div>
+</section>
+</div>
+<aside>
+<div class="card receipt"><img src="../dongmazhai-home/img/B00-still.webp" alt="原木客厅设计案例"><div class="summary"><h2>你的需求包</h2>
+<div class="summaryItem"><span>原始户型图</span><b id="sumPlan">待上传</b></div>
+<div class="summaryItem"><span>门窗资料</span><b id="sumWindow">未添加</b></div>
+<div class="summaryItem"><span>风格</span><b id="sumStyle">未指定</b></div>
+<div class="summaryItem"><span>客厅布局</span><b id="sumLayout">未指定</b></div>
+<div class="summaryItem" id="cultureLine" hidden><span>民俗陈设</span><b class="ready">含个人生辰</b></div>
+<div class="summaryItem"><span>联系方式</span><b id="sumContact">待填写</b></div>
+<div class="tip"><strong>选择交付方式</strong>在线提交后请保存回执编号。也可以只下载，添加设计师微信后发送完整的 ZIP。</div>
+<div class="dock"><span class="mobileCount" id="mobileCount">请先上传户型图</span><button class="submit" id="make" type="submit">生成并提交需求包</button><button class="outline" type="submit" id="localZip">只下载 ZIP，不上传</button><div class="err" id="problem" role="alert"></div></div>
+<p class="shield"><svg class="lock" viewBox="0 0 16 16" stroke="currentColor" fill="none" stroke-width="1.3" aria-hidden="true"><rect x="3" y="7" width="10" height="8" rx="2"/><path d="M5 7V4a3 3 0 0 1 6 0v3"/></svg>在线提交前请阅读并勾选资料使用说明</p>
+</div></div>
+</aside>
+</form>
+<section id="designer" aria-label="设计师联系方式"><div class="business-card">
+<a href="../dongmazhai-home/img/wechat.jpg" target="_blank" rel="noopener" aria-label="查看微信二维码原图"><img src="../dongmazhai-home/img/wechat.jpg" alt="XM-W 微信二维码"></a>
+<div><b>微信联系设计师</b><small>扫码或长按识别，发送需求包</small><a href="tel:17610241135">17610241135</a><a href="mailto:510846302@qq.com">510846302@qq.com</a></div>
+</div></section><footer>如有多层，请按楼层顺序选择图纸。离开页面前记得保存需求包。</footer>
+</main>
+<dialog id="preview" class="preview"><div class="row"><strong id="previewName"></strong><button type="button" class="close" id="hideImage">关闭</button></div><img id="picture" alt="上传图纸预览"></dialog>
+<dialog id="done" aria-labelledby="doneTitle"><div class="row"><h2 id="doneTitle">需求包已生成</h2><button type="button" class="close" id="editAgain">返回修改</button></div>
+<p><strong id="fileName"></strong><br><small id="fileSize"></small></p>
+<p id="delivery" role="status"></p><progress id="progress" aria-label="上传进度" hidden></progress><button id="retrySend" type="button" class="solid" hidden>重试提交</button>
+<p hidden id="privateNotice">此包包含你的生辰信息，请勿转发到群聊或公开页面。</p><div class="actions"><button id="share" type="button" class="solid" hidden>分享文件，选择微信</button><button id="save" type="button" class="outline">再次下载需求包</button></div>
+<div id="shareError" class="err" role="status"></div>
+<div class="business-card">
+<a href="../dongmazhai-home/img/wechat.jpg" target="_blank" rel="noopener" aria-label="查看微信二维码原图"><img src="../dongmazhai-home/img/wechat.jpg" alt="XM-W 微信二维码"></a>
+<div><b>微信联系设计师</b><small>扫码或长按识别，发送需求包</small><a href="tel:17610241135">17610241135</a><a href="mailto:510846302@qq.com">510846302@qq.com</a></div>
+</div><p class="smalltxt">找不到下载文件时，可在系统浏览器打开本页后生成，或到「文件」中的下载目录查找。</p></dialog>
+<noscript>生成需求包需要开启浏览器 JavaScript。</noscript>
+<script src="../inbox.js?v=2"></script>
+<script>
+'use strict';
+(() => {
+  const $ = id => document.getElementById(id);
+  const text = id => $(id).value.trim();
+  const form = $('request');
+  const groups = {plan:[],window:[]};
+  const folder = {plan:'01-户型图',window:'02-门窗资料'};
+  const MB = 1024*1024;
+  const bytesLabel = n => n >= MB ? (n/MB).toFixed(1)+' MB' : Math.max(1,Math.ceil(n/1024))+' KB';
+  let current=null, busy=false, pending=0;
+  const files=()=>[...groups.plan,...groups.window];
+  const total=()=>files().reduce((sum,x)=>sum+x.file.size,0);
+  const titleOf={styles:['现代简约','现代原木','温润原木','深色胡桃','奶油风','新中式','中古风','日式','北欧','法式','自然侘寂','轻复古','简约轻奢','极简',
+    '地中海','美国西海岸','托斯卡纳','西班牙复古','美式乡村','英伦复古','意式现代','南洋风','东南亚度假','摩洛哥','法式田园','宋式雅居','江南水乡','日式北欧混搭','包豪斯','工业风','自然山系','海岛度假'],
+    layouts:['阅读起居','大桌围坐','家庭观影','围合会客','亲子活动','客餐一体','横厅分区','无电视客厅','茶室会客','居家办公','休闲留白','多功能客厅',
+    '壁炉会客','窗边小憩','音乐角','独立游戏区','岛台社交','收纳展示','宠物友好','阳台花园']};
+  for (const [id,list] of Object.entries(titleOf)) {
+    for(const label of list){
+      const b=document.createElement('button');
+      b.type='button';b.setAttribute('aria-pressed','false');b.textContent=label;
+      b.onclick=()=>{if(autoPick.get(id)===b){autoPick.delete(id);updatePick()}b.setAttribute('aria-pressed',String(b.getAttribute('aria-pressed')!=='true'));summarize()};
+      $(id).appendChild(b);
+    }
+  }
+  const selected=id=>Array.from($(id).querySelectorAll('[aria-pressed=true]'),b=>b.textContent);
+  // 随机推荐仅轮换本次自动选中的两项。用户手选、手写的内容始终保留。
+  const autoPick=new Map();
+  const updatePick=()=>{
+    $('picked').textContent=[...autoPick.values()].map(b=>b.textContent).join(' × ');
+    $('undoPick').hidden=!autoPick.size;
+  };
+  function clearPick(){
+    autoPick.forEach(b=>b.setAttribute('aria-pressed','false'));
+    autoPick.clear();updatePick();summarize();
+  }
+  $('shuffle').onclick=()=>{
+    const last=new Map(autoPick);
+    clearPick();
+    for(const id of Object.keys(titleOf)){
+      const pool=[...$(id).querySelectorAll('button[aria-pressed=false]')];
+      if(!pool.length) continue;
+      const fresh=pool.filter(b=>b!==last.get(id));
+      const choices=fresh.length?fresh:pool;
+      const pick=choices[Math.floor(Math.random()*choices.length)];
+      pick.setAttribute('aria-pressed','true');
+      autoPick.set(id,pick);
+    }
+    updatePick();summarize();
+    if(!autoPick.size)$('picked').textContent='已全部选中，取消几项再试试。';
+  };
+  $('undoPick').onclick=clearPick;
+  // 示例可直接编辑。仅撤回仍然完整的示例，避免误删用户修改过的文字。
+  const prompts={
+    styleText:[['浅木暖白','浅色木材配暖白墙面，局部用深胡桃木。'],['海风蓝白','大面积留白，搭配海蓝色织物和藤编。'],['落日暖调','沙色、陶土色与亚麻搭配，保留充足的自然光。']],
+    layoutText:[['长桌配沙发','一张大长桌，两侧放低靠背三人沙发。'],['亲子阅读角','靠窗做矮书架，旁边留出铺地垫的空间。'],['投影与留白','投影幕布隐藏收起，客厅中央留空。']],
+    needs:[['双人办公','两个人经常在家办公，需要双屏工位和独立理线空间。'],['有小朋友','客厅留一片活动区，大桌和柜角做圆角。'],['长辈常住','长辈同住，通道尽量宽，卧室到卫生间沿途设置感应夜灯。'],['爱做饭','每天在家做饭，厨房要有连续的备菜台面和小家电收纳。'],['养宠物','家里有宠物，面料要耐磨易打理，给猫砂盆或宠物窝留位置。'],['喜欢收纳','入户收好鞋和外套，家政柜留出吸尘器充电位。'],['自建房庭院','自建房需要一起规划门厅、台阶、庭院绿植和夜间照明。'],['常有朋友来','周末常有朋友来吃饭，希望餐桌能扩展到八人位。']],
+    people:['独居','两人','两大一小','三代同住'],
+    budget:['先看方案再定','含硬装','含家具家电','分期改造'],
+    light:['暖白光','分区调光','少筒灯','夜间感应灯'],
+    keep:[['保留户型','墙体、门窗洞口和主要动线保持不变。'],['已铺亮光砖','保留现有亮光地砖，用地毯和间接光减少反光。'],['沿用旧家具','保留原来的大件家具，布置前先核对实物尺寸。'],['局部翻新','只翻新指定区域，其余房间的装修和设备保留。']]
+  };
+  for(const [id,choices] of Object.entries(prompts)){
+    const field=$(id), multi=field.tagName==='TEXTAREA', sep=multi?'\n':'；';
+    const bar=document.createElement('div');
+    bar.className='ideas';bar.setAttribute('role','group');bar.setAttribute('aria-label','常用文案，点选后可编辑');
+    (field.closest('label')||field).after(bar);
+    if(field.closest('label'))bar.append(field.closest('label'));
+    const list=document.createElement('div');list.className='snippets';bar.append(list);
+    const status=document.createElement('div');status.className='err';status.setAttribute('role','status');bar.append(status);
+    if(multi)bar.classList.add('wide');
+    const sync=()=>{status.textContent='';for(const b of list.children)b.setAttribute('aria-pressed',String(field.value.split(sep).includes(b.title)))};
+    for(const choice of choices){
+      const [label,value]=Array.isArray(choice)?choice:[choice,choice];
+      const b=document.createElement('button');
+      b.type='button';b.textContent=label;b.title=value;b.setAttribute('aria-controls',id);
+      b.onclick=()=>{
+        const parts=field.value.split(sep),i=parts.indexOf(value);
+        if(i!==-1)parts.splice(i,1);
+        else if(!parts[parts.length-1])parts[parts.length-1]=value;
+        else parts.push(value);
+        const next=parts.join(sep);
+        if(next.length>field.maxLength){status.textContent='已达到字数上限，请精简后再添加。';return}
+        field.value=next;field.dispatchEvent(new Event('input',{bubbles:true}));
+        if(multi)field.scrollTop=field.scrollHeight;
+      };
+      list.append(b);
+    }
+    field.addEventListener('input',sync);sync();
+  }
+  function pref(id,manual){
+    return [...selected(id),text(manual)].filter(Boolean).join('、');
+  }
+  function display(id,value,fallback){
+    $(id).textContent=value||fallback;$(id).classList.toggle('ready',!!value);
+  }
+  function summarize(){
+    const short=v=>v.length>25?v.slice(0,24)+'…':v;
+    const n=groups.plan.length, m=groups.window.length;
+    display('sumPlan',n?n+' 份':'','待上传');
+    display('sumWindow',m?m+' 份':'','未添加');
+    display('sumStyle',short(pref('styles','styleText')),'未指定');
+    display('sumLayout',short(pref('layouts','layoutText')),'未指定');
+    const method=[text('phone')?'手机':'',text('weixin')?'微信':''].filter(Boolean).join('、');
+    display('sumContact',method?'已填'+method:'','待填写');
+    $('mobileCount').textContent=n?(!method?'请填写手机或微信':(n+m)+' 份图纸 · '+bytesLabel(total())):'请先上传户型图';
+    $('problem').textContent='';
+  }
+  function error(key,value){
+    $(key+'Error').textContent=value;
+    if(groups[key])$(key+'Box').classList.toggle('invalid',!!value);
+    const keys=key==='contact'?['phone','weixin']:[key];
+    for(const k of keys)$(k).setAttribute('aria-invalid',String(!!value));
+  }
+  form.addEventListener('input',e=>{
+    const id=e.target.id;
+    if(['phone','weixin'].includes(id))error('contact','');
+    if(id==='height')error(id,'');
+    summarize();
+  });
+  function drawFiles(key){
+    const box=$(key+'List');box.replaceChildren();
+    groups[key].forEach((asset,i)=>{
+      const row=document.createElement('div');row.className='file';
+      const badge=document.createElement('span');badge.className='ext';badge.textContent=asset.ext.toUpperCase();
+      if(asset.url){
+        const img=new Image();img.src=asset.url;img.alt='';img.onerror=()=>img.replaceWith(badge);row.append(img);
+      }else row.append(badge);
+      const info=document.createElement('div');
+      const name=document.createElement('b');name.textContent=asset.file.name;
+      const size=document.createElement('small');size.textContent='第 '+(i+1)+' 份 · '+bytesLabel(asset.file.size);
+      info.append(name,size);row.append(info);
+      if(asset.url){
+        const view=document.createElement('button');view.type='button';view.textContent='查看';
+        view.onclick=()=>{
+          $('picture').src=asset.url;$('previewName').textContent=asset.file.name;$('preview').showModal();
+        };row.append(view);
+      }
+      const del=document.createElement('button');del.className='remove';del.type='button';del.textContent='移除';
+      del.setAttribute('aria-label','移除 '+asset.file.name);
+      del.onclick=()=>{
+        if(busy)return;
+        if(asset.url)URL.revokeObjectURL(asset.url);
+        groups[key].splice(i,1);error(key,'');drawFiles(key);summarize();
+      };row.append(del);box.append(row);
+    });
+    $('planCall').textContent=groups.plan.length?'继续添加户型图':'点击选择或拖入户型图';
+  }
+  $('hideImage').onclick=()=>$('preview').close();
+  $('preview').onclose=()=>$('picture').removeAttribute('src');
+  // 文件扩展名只做第一层筛选。检查文件头，避免把空文件或改后缀的文本当作图纸。
+  async function signature(file,ext){
+    const b=new Uint8Array(await file.slice(0,1024).arrayBuffer());
+    const lead=String.fromCharCode(...b);
+    switch(ext){
+      case 'pdf': return lead.includes('%PDF-');
+      case 'jpg':case 'jpeg':return b[0]===255&&b[1]===216&&b[2]===255;
+      case 'png':return lead.startsWith('\x89PNG\r\n\x1a\n');
+      case 'webp':return lead.startsWith('RIFF')&&lead.slice(8,12)==='WEBP';
+      case 'heif':case 'heic':return lead.slice(4,8)==='ftyp'&&/(heic|heix|mif1|hevc|heis|heif)/i.test(lead.slice(8,80));
+      case 'dwg':return /^AC\d{4}/.test(lead);
+      case 'dxf':return /^AutoCAD Binary DXF/.test(lead)||/[\r\n]\s*SECTION\s*[\r\n]/i.test(lead);
+      case 'xls':return lead.startsWith('\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1');
+      case 'xlsx':return lead.startsWith('PK\x03\x04');
+      default:return false;
+    }
+  }
+  async function add(key,batch){
+    if(busy||!batch.length)return;
+    pending++;$('make').disabled=true;
+    const problems=[];
+    try{
+      for(const file of batch){
+        const ext=(file.name.split('.').pop()||'').toLowerCase();
+        if(!file.name.includes('.')||!$(key).accept.split(',').includes('.'+ext)){problems.push('不支持该格式，请重新选择');continue}
+        if(!file.size||file.size>50*MB){problems.push('请选择有内容且不超过 50 MB 的文件');continue}
+        if(!(await signature(file,ext))){problems.push('无法确认文件格式，请检查原文件');continue}
+        if(total()+file.size>100*MB){problems.push('合计超过 100 MB，请压缩图纸或移除部分文件');continue}
+        if(files().length>=60){problems.push('最多选择 60 份文件');continue}
+        if(groups[key].some(o=>o.file.size===file.size&&o.file.name===file.name&&o.file.lastModified===file.lastModified)){
+          problems.push('该文件已在列表中');continue;
+        }
+        const url=['png','jpg','jpeg','webp'].includes(ext)?URL.createObjectURL(file):null;
+        groups[key].push({file,ext,url});
+      }
+    }catch{problems.push('本机无法读取文件，请从系统文件夹重新选择')}
+    finally{
+      error(key,[...new Set(problems)].join('。'));drawFiles(key);summarize();pending--;$('make').disabled=!!pending;
+    }
+  }
+  for (const k of Object.keys(groups)){
+    const box=$(k+'Box');
+    $(k).onchange=e=>{const batch=Array.from(e.target.files);e.target.value='';add(k,batch)};
+    box.ondragover=e=>{e.preventDefault();box.classList.add('drag')};
+    box.ondragleave=()=>box.classList.remove('drag');
+    box.ondrop=e=>{e.preventDefault();box.classList.remove('drag');add(k,Array.from(e.dataTransfer.files))};
+  }
+  // 只在本机生成 ZIP。原附件按字节保存，归档文件名由程序生成。
+  const encoder=new TextEncoder();
+  const crcTable=Uint32Array.from({length:256},(_,i)=>{
+    let c=i;for(let j=0;j<8;j++)c=c&1?0xedb88320^(c>>>1):c>>>1;return c>>>0;
+  });
+  async function crc32(blob){
+    let crc=-1;
+    for(let offset=0;offset<blob.size;offset+=MB){
+      const b=new Uint8Array(await blob.slice(offset,offset+MB).arrayBuffer());
+      for(let i=0;i<b.length;i++)crc=crcTable[(crc^b[i])&255]^(crc>>>8);
+    }
+    return ~crc;
+  }
+  async function archive(entries,date){
+    const bin=(...n)=>new Uint8Array(n),u16=n=>[n&255,(n>>>8)&255],u32=n=>[...u16(n),...u16(n>>>16)];
+    const stamp=[...u16((date.getHours()<<11)|(date.getMinutes()<<5)|(date.getSeconds()>>1)),
+      ...u16(((date.getFullYear()-1980)<<9)|((date.getMonth()+1)<<5)|date.getDate())];
+    const out=[],dir=[];let offset=0,size=0;
+    for(const [path,file] of entries){
+      const n=encoder.encode(path),crc=await crc32(file);
+      const h=[20,0,0,8,0,0,...stamp,...u32(crc),...u32(file.size),...u32(file.size),...u16(n.length),0,0];
+      const local=bin(80,75,3,4,...h,...n),c=bin(80,75,1,2,20,0,...h,0,0,0,0,0,0,0,0,0,0,...u32(offset),...n);
+      out.push(local,file);dir.push(c);size+=c.length;offset+=local.length+file.size;
+    }
+    const count=u16(entries.length);
+    return new Blob([...out,...dir,bin(80,75,5,6,0,0,0,0,...count,...count,...u32(size),...u32(offset),0,0)],{type:'application/zip'});
+  }
+  // 生辰只保留在当前选择的输入方式中。使用民用日期的日干作审美参考。
+  const stems='甲乙丙丁戊己庚辛壬癸',branches='子丑寅卯辰巳午未申酉戌亥';
+  const themes={木:'木色书桌与青绿陶器，可放在有散射光的书架上。',火:'用陶红织物点亮沙发一角，搭配柔和的暖色灯光。',土:'用米沙色织物和低矮陶盘，保持桌面中央开阔。',金:'浅灰靠垫搭配哑光金属托盘，避免镜面反光。',水:'用靛蓝软装或水纹画带入流动感，不必添加水景。'};
+  const localDay=new Date();
+  const today=[localDay.getFullYear(),String(localDay.getMonth()+1).padStart(2,'0'),String(localDay.getDate()).padStart(2,'0')].join('-');
+  $('birthDate').max=today;
+  let emphasis='自动';
+  const chosen=()=>$('pillarsMode').checked;
+  function birthInfo(){
+    if(!$('optIn').checked)return null;
+    const base={consent:true,emphasis};
+    if(chosen())return {...base,mode:'pillars',pillars:text('pillars').replace(/[\s，,、]+/g,'')};
+    return {...base,mode:'solar',date:text('birthDate'),time:text('birthTime')};
+  }
+  function birthError(data){
+    if(!data)return null;
+    if(data.mode==='solar'){
+      const day=$('birthDate');
+      if(!day.validity.valid || !Number.isFinite(day.valueAsNumber) || data.date.length!==10 || data.date>today)
+        return ['birthDate','请填写有效的公历生日，不能晚于今天。也可以关闭此选项。'];
+      if(!$('birthTime').validity.valid)return ['birthTime','请补全时间，不确定时可以清空。'];
+    }else{
+      const p=data.pillars;
+      const error=['pillars','请按年、月、日、时顺序填写四组有效的干支，共八个字。'];
+      if(p.length!==8)return error;
+      for(let i=0;i<8;i+=2){
+        const a=stems.indexOf(p[i]),b=branches.indexOf(p[i+1]);
+        if(a<0||b<0||a%2!==b%2)return error;
+      }
+      const month=(2*stems.indexOf(p[0])+2+(branches.indexOf(p[3])+10)%12)%10;
+      const hour=(2*stems.indexOf(p[4])+branches.indexOf(p[7]))%10;
+      if(month!==stems.indexOf(p[2])||hour!==stems.indexOf(p[6]))return ['pillars','年干和月柱、日干和时柱的常用推算关系不符，请核对顺序及填字。'];
+    }
+    return null;
+  }
+  function updateIdea(){
+    const data=birthInfo(),idea=$('cultureIdea');
+    $('cultureLine').hidden=!data;$('cultureError').textContent='';
+    for(const b of $('elements').children)b.setAttribute('aria-pressed',String(emphasis===b.dataset.key));
+    const valid=data&&!birthError(data);
+    idea.hidden=!data||(!valid&&emphasis==='自动');
+    idea.textContent='';
+    if(idea.hidden)return;
+    const day=chosen()?stems.indexOf(data.pillars[4]):Math.floor(($('birthDate').valueAsNumber-Date.UTC(2000,0,7))/86400000);
+    const element=emphasis==='自动'?'木火土金水'[Math.floor(((day%10+10)%10)/2)]:emphasis;
+    idea.textContent=(emphasis==='自动'?'按日干取':'按偏好取')+element+'意 · '+themes[element]+' 最终位置结合你家的图纸确认。';
+  }
+  function changeMode(){
+    $('pillarsBox').hidden=!chosen();$('solarBox').hidden=chosen();
+    for(const id of ['birthDate','birthTime','pillars']){
+      const input=$(id);
+      input.disabled=!$('optIn').checked||(id==='pillars'?!chosen():chosen());
+      if(input.disabled)input.value='';
+    }
+    updateIdea();
+  }
+  function toggleCulture(){
+    const on=$('optIn').checked;
+    $('cultureFields').hidden=!on;$('optIn').setAttribute('aria-expanded',String(on));
+    if(!on){emphasis='自动';$('solarMode').checked=true}
+    changeMode();
+  }
+  for(const key of ['自动',...Object.keys(themes)]){
+    const b=document.createElement('button');b.type='button';b.dataset.key=key;
+    b.textContent=key==='自动'?'随生辰取意':key;
+    b.onclick=()=>{emphasis=key;updateIdea()};
+    $('elements').append(b);
+  }
+  $('optIn').onchange=toggleCulture;
+  $('solarMode').onchange=$('pillarsMode').onchange=changeMode;
+  $('cultureFields').addEventListener('input',updateIdea);
+  toggleCulture();
+  function validate(){
+    const errors=[];
+    if(!groups.plan.length){error('plan','请先上传至少一份自己的户型图。');errors.push('plan')}
+    const height=text('height');
+    if(height&&(!/^\d{1,2}(\.\d{1,3})?$/.test(height)||Number(height)<=0||Number(height)>30)){
+      error('height','请按米填写，例如 3.9。不清楚可留空。');errors.push('height');
+    }
+    const issue=birthError(birthInfo());
+    if(issue){$('cultureError').textContent=issue[1];errors.push(issue[0])}
+    const phone=text('phone'),wx=text('weixin');
+    if(!phone&&!wx){error('contact','请填写手机号或微信号，任选一项即可。');errors.push('phone')}
+    else if(phone&&!/^(?:(?:\+?86)?1\d{10}|\+\d{7,15})$/.test(phone.replace(/[\s()-]/g,''))){
+      error('contact','请检查手机号，国际号码请加国家区号。也可以只留微信号。');errors.push('phone');
+    }else if(wx&&/\s/.test(wx)){error('contact','微信号中不能包含空格。');errors.push('weixin')}
+    if(errors.length){
+      const first=$(errors[0]);first.focus({preventScroll:true});first.scrollIntoView({block:'center'});
+      return false;
+    }
+    return true;
+  }
+  function collect(date,id){
+    const attachments=[],entries=[];
+    for(const k of Object.keys(groups)){
+      groups[k].forEach(({file,ext},i)=>{
+        const path=folder[k]+'/'+String(i+1).padStart(2,'0')+'.'+ext;
+        entries.push([path,file]);
+        attachments.push({role:k==='plan'?'floor_plan':'door_window',path,originalName:file.name,bytes:file.size});
+      });
+    }
+    const brief={schema:'home-intake/v1',id,createdAt:date.toISOString(),contact:{name:text('person'),phone:text('phone'),wechat:text('weixin')},
+      preferences:{styles:selected('styles'),styleText:text('styleText'),layouts:selected('layouts'),layoutText:text('layoutText'),
+        people:text('people'),heightMm:text('height')?Math.round(Number(text('height'))*1000):null,budget:text('budget'),light:text('light'),
+        preserve:text('keep'),needs:text('needs')},attachments};
+    // 与通用偏好分离，旧版需求和关闭状态不会出现生辰字段。
+    const birth=birthInfo();
+    if(birth)brief.privateCulture=birth;
+    $('privateNotice').hidden=!birth;
+    const p=brief.preferences,c=brief.contact;
+    const rows=['住宅设计需求单　'+id,'生成时间　'+date.toLocaleString('zh-CN'),'','一　联系方式',
+      '称呼　'+(c.name||'未填写'),'手机　'+(c.phone||'未填写'),'微信　'+(c.wechat||'未填写'),'','二　设计偏好',
+      '风格　'+(pref('styles','styleText')||'请设计师建议'),'客厅　'+(pref('layouts','layoutText')||'请设计师建议'),
+      '日常使用和特别要求　'+(p.needs||'未填写'),'','三　房屋与预算','常住人数　'+(p.people||'未填写'),
+      '层高　'+(p.heightMm?p.heightMm+' mm':'待核实'),'预算与范围　'+(p.budget||'未填写'),'灯光偏好　'+(p.light||'未填写'),
+      '现状与保留要求　'+(p.preserve||'未填写'),'','四　附件清单',...attachments.map(a=>a.path+'　'+a.originalName.replace(/[\r\n\t]/g,' ')),
+      '','请按图纸识别房间、门窗和动线。缺少尺寸或图纸有冲突时请复核。','本包含私人联系方式与住宅资料，请勿直接公开。'];
+    if(birth)rows.push('','已勾选生辰与家居陈设。生辰仅存于 brief.json，请设计师在私有目录中导入，不得公开需求包。');
+    entries.unshift(['需求单.txt',new Blob(['\ufeff'+rows.join('\r\n')])],['brief.json',new Blob([JSON.stringify(brief,null,2)])]);
+    return entries;
+  }
+  function download(){
+    if(!current)return;
+    const a=document.createElement('a');a.href=URL.createObjectURL(current);a.download=current.name;
+    document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+  }
+  $('save').onclick=download;
+  $('share').onclick=async()=>{
+    if(!current)return;
+    try{await navigator.share({files:[current],title:'住宅设计需求包'})}
+    catch(e){if(e.name!=='AbortError')$('shareError').textContent='当前浏览器未能分享，请下载文件后在微信中发送。'}
+  };
+  $('editAgain').onclick=()=>$('done').close();
+
+  let ticket=null,uploading=false;
+  $('done').onclose=()=>{current=null;ticket=null};
+  $('done').oncancel=e=>{if(uploading)e.preventDefault()};
+  $('retrySend').onclick=send;
+  async function send(){
+    if(!current||!ticket||uploading)return;
+    const status=$('delivery'),bar=$('progress');
+    uploading=$('editAgain').disabled=true;
+    $('retrySend').hidden=true;
+    bar.hidden=false;bar.removeAttribute('value');
+    status.textContent='正在提交给明境设计，请保持页面打开…';
+    try{
+      const code=await Mingjing.submit(ticket,current,(i,n)=>{
+        bar.max=n;bar.value=i;status.textContent=i<n?'图纸上传中 · '+Math.floor(100*i/n)+'%':'正在确认收件…';
+      });
+      $('doneTitle').textContent='明境设计已收到';
+      status.textContent='回执编号 '+code+'。我们会按你留下的方式联系你，无需重复发送。';
+    }catch(e){
+      $('doneTitle').textContent='尚未取得回执';
+      status.textContent=e.message+' 也可下载 ZIP 后通过微信发送。';
+      $('retrySend').hidden=false;
+    }finally{bar.hidden=true;uploading=$('editAgain').disabled=false}
+  }
+  form.onsubmit=async e=>{
+    e.preventDefault();
+    if(busy||pending||!validate())return;
+    const online=e.submitter?.id==='make';
+    if(online&&!$('agreeSend').checked){
+      $('problem').textContent='请先勾选联系方式下方的资料使用说明，或选择只下载。';
+      $('agreeSend').focus();$('agreeSend').scrollIntoView({block:'center'});return;
+    }
+    $('localZip').disabled=true;
+    busy=true;$('problem').textContent='';$('make').disabled=true;$('make').textContent='正在打包…';
+    const date=new Date(),id=[date.getFullYear(),date.getMonth()+1,date.getDate(),date.getHours(),date.getMinutes(),date.getSeconds()].map(n=>String(n).padStart(2,'0')).join('');
+    try{
+      const entries=collect(date,id);
+      document.querySelector('.fields').inert=true;
+      const zip=await archive(entries,date);
+      current=new File([zip],'住宅需求-'+id+'.zip',{type:'application/zip'});
+      $('fileName').textContent=current.name;$('fileSize').textContent=files().length+' 个附件 · '+bytesLabel(current.size);
+      $('share').hidden=true;
+      try{if(navigator.share&&navigator.canShare?.({files:[current]}))$('share').hidden=false}
+      catch{$('share').hidden=true}
+      $('shareError').textContent='';$('doneTitle').textContent='需求包已生成';
+      $('retrySend').hidden=$('progress').hidden=true;
+      $('delivery').textContent='仅已生成本地文件，未上传。请用微信私下发送给设计师。';
+      $('done').showModal();
+      if(!online){download();return}
+      const message=['风格　'+pref('styles','styleText'),'布局　'+pref('layouts','layoutText'),'预算　'+text('budget'),text('needs')].join('\n');
+      if(!window.Mingjing){$('delivery').textContent='在线服务未载入，未上传。请下载 ZIP 后微信发送。';return}
+      ticket={request:Mingjing.requestId(),agree:true,module:'design',topic:'住宅设计 · 图纸需求包',personal:$('optIn').checked,
+        name:text('person'),phone:text('phone'),wechat:text('weixin'),message:message.slice(0,4300)};
+      await send();
+    }catch{
+      $('problem').textContent='需求包未能生成，请重新选择有效文件后再试。';
+    }finally{
+      document.querySelector('.fields').inert=false;busy=false;$('make').disabled=false;$('make').textContent='生成并提交需求包';$('localZip').disabled=false;
+    }
+  };
+  summarize();
+})();
+
+</script>
+</body></html>

@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; connect-src https://fc-mp-80ef50b6-4838-4618-a67a-e60b50667633.next.bspapp.com; base-uri 'none'; form-action 'none'; object-src 'none'">
+<title>明境 ｜ 业务控制台</title>
+<link rel="icon" href="../mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="main.css">
+<script defer src="../inbox.js?v=2"></script>
+<script defer src="main.js?v=2"></script></head>
+<body>
+<header><div class="wrap line"><a href="../" class="logo"><img src="../mark.svg" width="40" height="40" alt="">明境</a><span>业务控制台</span>
+<a href="../" class="home">返回官网 ↗</a><button type="button" id="logout" hidden>退出登录</button></div></header>
+<main class="wrap">
+<section id="gate">
+ <div class="cover"><small>MINGJING　/　01 — 05</small><div><h1>明境业务台</h1><p>设计　/　科技　/　咨询　/　影视　/　创意</p></div></div>
+ <form id="login" autocomplete="off">
+  <small>ADMIN ACCESS</small><h2>管理员登录</h2>
+  <p>使用本机保存的管理员密钥查看客户咨询与住宅需求包。</p>
+  <label for="key">管理员密钥</label>
+  <input id="key" type="password" placeholder="粘贴密钥或选择下方文件" autocomplete="off" maxlength="100" required>
+  <button id="pick" type="button">从本机选择密钥文件</button><input hidden type="file" accept=".txt,text/plain" id="keyFile">
+  <button class="primary" id="enter">进入控制台 <span>→</span></button>
+  <div id="loginErr" role="alert"></div>
+  <p class="fine">只在本次页面使用。刷新或离开页面后需要重新登录。</p>
+ </form>
+</section>
+<section id="board" hidden>
+ <div class="line intro"><div><small>OVERVIEW　 /　 MINGJING</small><h1>业务总览</h1></div>
+ <div class="numbers"><span id="scope">未归档</span> <strong id="total"></strong> 待跟进 <strong id="pending"></strong></div></div>
+ <nav id="modules" aria-label="选择板块"></nav>
+ <div class="panel">
+ <div class="line tools"><h2 id="heading">全部收件</h2><button type="button" id="all">全部板块</button><select aria-label="状态" id="stage"><option value="active">未归档</option><option value="">所有状态</option></select><button type="button" id="refresh">刷新</button></div>
+ <p id="feedback" role="status"></p>
+ <div class="record titles"><span>收件时间</span><span>所属板块</span><span>需求与回执编号</span><span>称呼</span><span>状态</span><span></span></div>
+ <div id="rows"></div>
+ <div class="line pager"><span id="page"></span><button id="prev">上一页</button><button id="next">下一页</button></div>
+ </div>
+ <p class="fine">仅展示已收齐的资料。客户信息和下载的需求包请私下保管。</p>
+</section>
+</main>
+<dialog id="drawer" aria-labelledby="title">
+ <div class="line"><small id="section"></small><button id="close" aria-label="关闭详情">关闭 ×</button></div>
+ <h2 id="title">需求详情</h2><p id="meta"></p>
+ <div id="content" hidden>
+ <dl><dt>称呼</dt><dd id="who"></dd><dt>手机号</dt><dd id="phone"></dd><dt>微信号</dt><dd id="wx"></dd></dl>
+ <h3>需求描述</h3><p id="message"></p>
+ <section id="attachment"><p id="notice" class="fine"></p>
+ <button id="download" type="button"></button><div id="fileState" role="status"></div></section>
+ <form id="follow"><label for="state">跟进状态</label><select id="state"></select>
+ <label for="note">内部备注</label><textarea id="note" rows="4" maxlength="2000" placeholder="记下沟通要点和下次跟进时间"></textarea>
+ <button class="primary" id="save">保存跟进记录</button></form>
+ </div><div id="fault" role="alert"></div>
+</dialog></body></html>

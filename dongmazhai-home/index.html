@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 fill=%22%23725039%22 rx=%227%22/%3E%3Cpath fill=%22none%22 stroke=%22%23fff4df%22 stroke-width=%222%22 d=%22M6 25V13L16 6L26 13V25ZM14 25V18H18V25%22/%3E%3C/svg%3E">
+<title>原木 · 家宅 ｜ 三人位 · 昼夜看房 · 写实影集</title>
+<link rel="stylesheet" href="./style.css?v=home3">
+<link rel="preload" as="image" href="./img/B00-still.webp"></head>
+<body>
+<main id="viewer">
+ <div id="photo" aria-label="室内写实效果图，点击放大，左右滑动换景"><img id="scene" alt="客厅" draggable="false"></div>
+ <div id="chrome">
+  <header><a class="studio-home" href="../" title="返回明境官网" aria-label="原木家宅，返回明境官网">
+    <span class="back-label"><svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M17 10H3m6-6-6 6 6 6"/></svg>返回官网</span>
+    <h1><svg viewBox="0 0 36 26" fill="none"><path d="M1 25V12L18 1l17 11v13" stroke="currentColor" stroke-width="1.3"/><path fill="currentColor" d="M14 12h3v3h-3zm5 0h3v3h-3zm-5 5h3v3h-3zm5 0h3v3h-3z"/></svg>原木 · 家宅</h1>
+  </a>
+  <div class="resources"><a href="./construction/">施工明细</a><a class="design-link" href="../studio/">设计我的家 <span aria-hidden="true">↗</span></a></div>
+  <nav><button id="lighting" title="吊顶灯光" data-icon="lighting">吊顶灯光</button><button id="map" title="户型图" data-icon="map">户型图</button><button id="pano" title="模型全景" data-icon="pano">模型全景</button><button id="tour" title="模型漫游" data-icon="cube">看动线</button><button id="notes" title="设计手记" data-icon="book">设计手记</button><i></i><button id="full" data-icon="full" title="全屏浏览"></button></nav></header>
+  <div id="versions" aria-label="切换光线"><button id="day">白天</button><button id="night">夜景</button><span id="seating" aria-label="客厅座位布局"><button id="aLayout">阅读起居</button><button id="bLayout">大桌围坐</button><button id="sofaChoice">比选</button></span></div>
+  <button id="prev" class="side" title="上一张" data-icon="prev"></button><button id="next" class="side" title="下一张" data-icon="next"></button>
+  <footer><section id="caption"><div aria-live="polite"><em id="num"></em><h2 id="name"></h2></div><div id="links"><button id="detail">查看细节</button><button id="flip" hidden>全部机位</button></div></section>
+  <div id="film"></div>
+  <div id="tools"><button id="zoom" title="放大看图" data-icon="plus"></button><button id="hide" title="隐藏界面，点图恢复" data-icon="hide"></button><button id="play" title="自动播放" data-icon="play"></button></div></footer>
+ </div>
+ <div id="zoomtools" hidden><button data-icon="minus" title="缩小" id="minus"></button><span id="percent">100%</span><button data-icon="plus" title="放大" id="plus"></button><button data-icon="exit" title="退出看图" id="unzoom"></button></div>
+</main>
+<dialog id="panel" aria-labelledby="paneltitle">
+ <header><h2 id="paneltitle"></h2><div id="quick" hidden><button id="otherMode"></button><button id="compare">回写实图</button><button id="poseList">全部机位 ﹀</button></div><button data-icon="exit" title="返回效果图" id="close"></button></header>
+ <div id="poseMenu" hidden></div><div id="gallery" hidden></div><div id="details" hidden></div>
+ <div id="floor" hidden><div class="tabs" id="maptabs"><button data-plan="0">家具布置</button><button data-plan="2">门窗尺寸</button><button data-plan="3">吊顶灯位</button></div>
+ <div id="mapbody"><div id="drawing"></div><aside id="aside"></aside></div></div>
+ <div id="sphere" hidden>
+ <canvas id="fullView" tabindex="0" aria-label="360 度全景，拖动转身，滚轮或双指缩放"></canvas>
+ <button id="otherScene"></button><button id="roomLamp"></button><p id="hint" role="status">正在打开全景…</p>
+ <div id="stops" class="tabs"></div>
+ <div id="sTools"><button data-icon="plus" title="拉近" id="sPlus"></button><button data-icon="minus" title="拉远" id="sMinus"></button><button id="sPlay" title="自动环视" data-icon="play"></button></div>
+</div>
+<div id="space" hidden>
+ <canvas id="model" tabindex="0" aria-label="户型三维模型，拖动调整方向，滚轮缩放，室内用方向键移动"></canvas>
+ <p id="modelHelp"></p>
+ <div id="views" class="tabs"></div>
+ <button id="bathToggle">合上卫浴门</button><div id="zoom3"><button id="in3" data-icon="plus" title="拉近"></button><button id="out3" data-icon="minus" title="拉远"></button></div>
+ <div id="pad"><button data-key="w" data-icon="next" title="前进"></button><button data-key="a" data-icon="prev" title="左移"></button><button data-key="s" data-icon="next" title="后退"></button><button data-key="d" data-icon="next" title="右移"></button></div>
+ </div>
+</dialog>
+<script src="./js/assets.js"></script>
+<script src="./js/craftA.js"></script>
+<script src="./js/craftB.js"></script>
+<script src="./js/three.min.js"></script>
+<script src="./js/app.js?v=member1"></script>
+<script defer src="../member.js"></script></body></html>
