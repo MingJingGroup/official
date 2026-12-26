@@ -35,3 +35,16 @@
 !/dongmazhai-home/construction/index.html
 !/dongmazhai-home/img/wechat.jpg
 !/pack.js
+
+!/journey/
+/journey/*
+!/journey/index.html
+!/journey/gate.js
+!/journey/kit.js
+!/journey/architecture.js
+!/journey/visions.js
+!/journey/optics.js
+!/journey/tour.js
+!/journey/tour.css
+!/journey/range.js
+!/journey/range.css
