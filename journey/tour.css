@@ -15,7 +15,7 @@ svg{fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-l
 header,.utilities{position:fixed;top:var(--top);height:44px;display:flex;align-items:center}
 header{left:var(--side);z-index:4}
 .brand{display:grid;grid-template-columns:53px auto;align-items:center;line-height:1;gap:6px;text-shadow:0 1px 9px #001b2536}
-.brand svg{grid-row:span 2;width:48px;height:43px;stroke-width:2}
+.brand svg{grid-row:span 2;width:48px;height:48px}
 .brand strong{font:600 25px/1 var(--serif);letter-spacing:.25em}
 .brand span{font:600 9px/1.05 Arial,sans-serif;letter-spacing:.225em}
 #point span,#vrNav{background:#1425287d;border:1px solid #ffffff56;border-radius:36px;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
@@ -24,7 +24,7 @@ header{left:var(--side);z-index:4}
 #floors button{display:flex;align-items:center;gap:12px;min-height:clamp(40px,6.6vh,65px);font-size:14px;letter-spacing:.1em;text-shadow:0 1px 5px #081920aa,0 0 12px #08192066;transition:color .25s}
 #floors button b{font:500 13px/1 Arial;letter-spacing:.12em;color:#fff}
 #floors button:after{content:"";height:1px;width:18px;background:currentColor;box-shadow:0 1px 5px #172d2c8c;transition:width .25s}
-#floors button[aria-current],#floors button:hover,#floors button[aria-current] b{color:var(--gold)}
+#floors button[aria-current],#floors button:hover,#floors button[aria-current] b{color:var(--department-gold)}
 #floors button[aria-current]:after,#floors button:hover:after{width:40px;height:2px}
 .scene-copy,#actions{position:absolute;left:var(--side);right:var(--side);bottom:max(102px,calc(16vh + env(safe-area-inset-bottom)));text-shadow:0 2px 16px #02151c66}
 .scene-copy{pointer-events:none;right:18%;max-width:700px}
@@ -32,6 +32,10 @@ header{left:var(--side);z-index:4}
 #world.has-action h1{font-size:clamp(26px,3.22vw,58px)}
 .chapter{display:flex;align-items:center;gap:14px;font-size:14px;font-weight:500;color:var(--gold);letter-spacing:.23em}
 .chapter:before{content:"";width:36px;height:1px;background:currentColor}
+.chapter strong{font-weight:650;color:var(--department-gold);letter-spacing:.14em;font-size:1.12em;border-left:1px solid #fff7;padding-left:1em;line-height:1.15}
+#world:not([data-floor="0"]) .chapter{color:#fff9ec;text-shadow:0 1px 7px #07100f}
+.department-cover #headline{font-size:clamp(50px,5.2vw,94px);color:var(--department-gold);text-shadow:0 2px 18px #071311a3;letter-spacing:.11em}
+.department-cover .chapter:before{background:var(--department-gold);height:2px}
 h1{font:600 clamp(42px,4.4vw,80px)/1.25 var(--serif);letter-spacing:.09em;margin:12px 0 9px;text-wrap:balance}
 .opening h1{font-size:clamp(54px,5.85vw,108px)}
 #summary{font-size:clamp(15px,1.15vw,21px);letter-spacing:.075em;line-height:1.8;text-wrap:pretty}
@@ -135,6 +139,7 @@ h1{font:600 clamp(42px,4.4vw,80px)/1.25 var(--serif);letter-spacing:.09em;margin
 #point span{top:calc(50% + 30px);box-shadow:0 3px 30px #08141322}
 #point.start:hover span{background:white}
 #floors button{font-weight:500;text-shadow:0 1px 5px #020b12ee,0 0 15px #081920aa}
+#floors button[aria-current]{font-weight:700}
 #actions .steps button:focus-visible{color:#172522;background:var(--cream)}
 /* 空气中的动效独立于照片，尊重系统减弱动态偏好。 */
 .field i{position:absolute;display:block;pointer-events:none;width:3px;height:3px;border-radius:50%;background:#fff8da;opacity:0;animation:drift 9s ease-in-out infinite}
@@ -258,13 +263,16 @@ h1{font:600 clamp(42px,4.4vw,80px)/1.25 var(--serif);letter-spacing:.09em;margin
   #world[data-floor="4"] .chapter{font-size:11px;gap:8px;letter-spacing:.1em}
   #world[data-floor="4"] .chapter:after{font-size:11px}
   #world[data-floor="4"] .chapter:before{width:18px}
-  #world[data-floor="4"] h1{font-size:clamp(22px,6.9vw,34px)}
+  #world[data-floor="4"]:not(.department-cover) h1{font-size:clamp(22px,6.9vw,34px)}
+  .department-cover #headline{font-size:clamp(35px,10.6vw,50px)}
 }
 @media(max-width:360px){:root{--side:13px}#contactBtn{padding:0 8px}.utilities{gap:4px}.contactInfo{flex-wrap:wrap}.wechat{font-size:10px;white-space:nowrap}.wechat img{width:94px}}
 @media(max-height:600px) and (orientation:landscape){
   #services :is(a,button){margin-top:7px;font-size:12px;line-height:1.8}
   .scene-copy{max-width:60%}
-  #world[data-floor="4"] h1{font-size:25px}
+  h1{font-size:clamp(26px,5vw,30px);margin:4px 0}
+  .department-cover #headline{font-size:clamp(33px,6.1vw,42px)}
+  #world[data-floor="4"]:not(.department-cover) h1{font-size:25px}
   #world[data-floor="4"] .chapter{gap:7px;letter-spacing:.07em}
   .utilities{gap:5px}
   #contactBtn{padding-inline:10px;font-size:12px}

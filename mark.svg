@@ -1,1 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 60"><rect width="60" height="60" rx="14" fill="#1b3f35"/><g transform="translate(3 5)" stroke="#fff2ce" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M3 43V23L20 6l17 17v20H3ZM16 43V23L33 6l17 17v20H37M26.5 43V28"/><circle cx="45" cy="8" r="3.5" fill="#fff2ce" stroke="none"/></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72" color="#fff8e8">
+  <title>明境 MINGJING</title>
+  <rect width="72" height="72" rx="17" fill="#123e34"/>
+  <g transform="translate(4 4)">
+    <!-- 网页引用图形本身，标签页使用带底色的完整版。 -->
+    <g id="emblem" fill="currentColor" stroke="none">
+      <path d="M2 33a30 30 0 1 1 60 0l-7-8a24 24 0 0 0-46 0Z"/>
+      <path d="M2.7 39 19 20 32 35 45 20 61.3 39Q56 57 37 62 51 53 54 40L45 31 32 46 19 31 10 40Q13 53 27 62 8 57 2.7 39Z"/>
+      <circle cx="32" cy="19.5" r="6.4" fill="var(--mark-sun,#ffca6c)"/>
+    </g>
+  </g>
+</svg>

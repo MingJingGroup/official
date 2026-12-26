@@ -30,9 +30,9 @@
   addEventListener('scroll',highlight,{passive:true});
   highlight();
   const slides=[
-    ['studio','明境设计 · 设计工作室'],['lab','明境科技 · 沉浸体验'],
-    ['tea','明境咨询 · 咨询空间'],['camp-bridge','明境教育 · 纸桥实验'],
-    ['writers','明境创意 · 创作会议'],['film-space','明境影视 · 星际远航']
+    ['studio','明境设计','设计工作室'],['lab','明境科技','沉浸体验'],
+    ['tea','明境咨询','咨询空间'],['camp-bridge','明境教育','纸桥实验'],
+    ['writers','明境创意','创作会议'],['film-space','明境影视','星际远航']
   ];
   const path=(id,light='still')=>'./dongmazhai-home/img/'+id+'-'+light+'.webp';
   let index=0,change=0;
@@ -40,9 +40,9 @@
   async function move(delta){
     const version=++change;
     index=(index+delta+slides.length)%slides.length;
-    const [id,place]=slides[index];
+    const [id,department,place]=slides[index];
     const image=new Image();
-    image.alt=place;
+    image.alt=department+' · '+place;
     image.src='./journey/art/'+id+'.jpg';
     try{await image.decode()}catch{
       if(version===change)$('caption').textContent='图片加载失败，请切换重试';
@@ -55,7 +55,9 @@
     const progress=(index+1)/slides.length*100;
     $('num').textContent=String(index+1).padStart(2,'0');
     document.querySelector('.track').style.setProperty('--progress',progress+'%');
-    $('caption').textContent=image.alt;
+    const name=document.createElement('strong');
+    name.textContent=department;
+    $('caption').replaceChildren(name,' · '+place);
     requestAnimationFrame(()=>requestAnimationFrame(()=>{image.style.opacity=1}));
     setTimeout(()=>last.remove(),670);
   }

@@ -9,7 +9,7 @@
   // 不接收教育报名，线上咨询仅连接已有的五个业务表单。
   const topics=['design','design','tech','consult',null,'creative','film'];
   const services={
-    0:[['跳过动画，直接进入官网','../#home']],
+    0:[['浏览商务风首页','../#home']],
     3:[['项目案例',caseUrl],['设计我的家','../studio/']],
     7:[['开发服务','../#digital'],['小游戏厅',null],['小花园','../#play']],
     12:[['心情手记','../#mind']],
@@ -111,7 +111,16 @@
     $('next').setAttribute('aria-label',end?'从头浏览':'下一镜');
     world.classList.toggle('opening',!current);world.classList.toggle('vr',!!s.vr);
     world.classList.toggle('has-action',!!action);
-    $('chapter').textContent=floor?'一二三四五六'[floor-1]+'层　/　'+floors[floor]:'创始人视角　/　序章';
+    // 部门首幕只在主标题显示部门名，后续分镜将它移至楼层旁。
+    const cover=floor>0 && first[floor]===current;
+    world.classList.toggle('department-cover',cover);
+    const chapterLabel=$('chapter');
+    chapterLabel.textContent=floor?'一二三四五六'[floor-1]+'层':'创始人视角　/　序章';
+    if(floor&&!cover){
+      const name=document.createElement('strong');
+      name.textContent=floors[floor];
+      chapterLabel.append(name);
+    }
     $('headline').textContent=s.title;$('summary').textContent=s.summary;
     $('prev').disabled=!current;
     $('shot').textContent=stamp(n)+' / '+stamp(count);

@@ -16,6 +16,8 @@ img{display:block;max-width:100%}svg{display:block;width:20px;height:20px;fill:n
 nav{gap:clamp(13px,1.55vw,32px)}nav a{font-size:15px;position:relative;white-space:nowrap;padding:11px 0;letter-spacing:.035em}
 nav a:after{content:"";position:absolute;height:2px;inset:auto 35% 1px;transition:transform .2s;background:currentColor;transform:scaleX(0)}
 nav a[aria-current]:after,nav a:hover:after{transform:scaleX(1)}
+nav a[aria-current],nav a:hover{color:var(--department-gold);font-weight:600}
+:is(.solid,.open) nav a:is([aria-current],:hover){color:var(--department-bronze)}
 .contact-link{font-size:14px;gap:13px;min-height:43px;border:1px solid #fff9;border-radius:40px;padding:0 19px;white-space:nowrap}
 .contact-link svg{width:16px}
 #menuToggle{display:none}
@@ -44,11 +46,17 @@ h1 span{color:var(--gold)}
 .track{gap:14px;font:14px Georgia;color:#eee6dc}.track span{font:italic 24px Georgia;color:white}
 .track b{width:96px;height:1px;background:#fff6}.track b:before{content:"";display:block;position:relative;top:-1px;width:var(--progress,16.67%);height:2px;background:#fff;transition:width .3s}
 #caption{min-width:158px}
+#caption strong,.arcade-copy small b,.filmstrip figcaption strong{color:var(--department-gold);font-weight:650}
+#caption strong{font-size:1.1em;text-shadow:0 1px 6px #071814}
 .arrows{gap:10px}.arrows button{display:grid;place-items:center;border:1px solid #fff9;width:48px;height:48px;border-radius:50%}.arrows button:hover{background:white;color:#39352e}
 #prev svg{transform:rotate(180deg)}
 .chapter{padding-block:clamp(84px,7vw,135px)}
 .eyebrow{gap:13px;color:#91603f;font-size:14px;font-weight:550;letter-spacing:.1em;margin-bottom:22px}.eyebrow span,.micro,.mock-note{font:500 11px/1.6 Arial,sans-serif;letter-spacing:.16em}
 .eyebrow i{width:36px;height:1px;background:currentColor}.heading,.bottom,.garden-controls,.report-title{justify-content:space-between;gap:18px}
+.eyebrow strong{font-size:clamp(22px,1.95vw,35px);line-height:1.25;letter-spacing:.07em;white-space:nowrap}
+.eyebrow strong,.report-title strong{color:var(--department-bronze);font-weight:650}
+:is(#digital,#film) .eyebrow strong{color:var(--department-gold)}
+.eyebrow b{color:var(--body);font-weight:500;white-space:nowrap}
 .desc,.words>p,.details p,.case-info>p,.about-title p{font-size:clamp(16px,1.12vw,20px);margin-top:21px}.desc{max-width:49em}
 .link{display:inline-flex;min-height:44px;gap:16px;white-space:nowrap;font-size:15px;color:var(--pine);border-bottom:1px solid;letter-spacing:.04em;font-weight:550}
 .link svg{width:17px;height:17px}
@@ -308,10 +316,10 @@ footer h2{margin-top:20px}.connections{display:grid;gap:6px;font-size:clamp(17px
 .branches{display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(12px,1.3vw,22px);padding:clamp(42px,5vw,84px) 0;border-bottom:1px solid var(--line)}
 .branches a{display:flex;flex-direction:column;justify-content:flex-end;position:relative;isolation:isolate;overflow:hidden;aspect-ratio:1.57;color:white;padding:clamp(16px,2vw,32px);background:#1c332c;border-radius:5px}
 .branches img,.branches a:after{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2;transition:transform .85s cubic-bezier(.25,.46,.45,.94)}
-.branches a:after{content:'';z-index:-1;background:linear-gradient(160deg,#061f1ba8,transparent 38%),linear-gradient(0deg,#071a18eb,transparent 70%)}
+.branches a:after{content:'';z-index:-1;background:linear-gradient(160deg,#061f1ba8,transparent 38%),linear-gradient(0deg,#061914ed,#071a18a6 30%,transparent 74%)}
 .branches a:hover img,.branches a:focus-visible img{transform:scale(1.045)}
 .branches small{margin-bottom:auto;font:500 11px/1.6 Arial;letter-spacing:.15em;color:#ffedca}
-.branches h3{display:flex;align-items:center;justify-content:space-between;letter-spacing:.05em;font-size:clamp(23px,2vw,35px)}
+.branches h3{display:flex;align-items:center;justify-content:space-between;letter-spacing:.05em;font-size:clamp(23px,2vw,35px);color:var(--department-gold);text-shadow:0 1px 7px #081c19b3}
 .branches svg{width:21px;transition:transform .2s}.branches a:hover svg{transform:translate(4px,-4px)}
 .branches p{font-size:clamp(13px,1vw,17px);margin-top:5px;color:#fff6e8}
 .team-image{aspect-ratio:2.52;width:100%;object-fit:cover;object-position:center 48%;border-radius:5px;margin:24px 0 0}
@@ -358,6 +366,9 @@ footer h2{margin-top:20px}.connections{display:grid;gap:6px;font-size:clamp(17px
 }
 @media(max-width:650px){
  .bar{gap:7px}.bar .logo{gap:6px}
+ .eyebrow strong{font-size:20px}
+ .eyebrow i{width:24px}
+ #play .eyebrow span{display:none}
  .contact-link{min-height:37px;padding-inline:11px;font-size:12px}
  .contact-link svg{display:none}
  .branches{gap:9px;padding-block:28px}
