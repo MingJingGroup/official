@@ -108,7 +108,8 @@
     copy.hidden=end;
     $('outro').hidden=!end;
     if(end&&!quiet.matches)$('outro').animate([{opacity:0},{opacity:1}],{duration:850});
-    $('next').setAttribute('aria-label',end?'从头浏览':'下一镜');
+    const endLabel='进入商务风首页';
+    $('next').setAttribute('aria-label',end?endLabel:'下一镜');
     world.classList.toggle('opening',!current);world.classList.toggle('vr',!!s.vr);
     world.classList.toggle('has-action',!!action);
     // 部门首幕只在主标题显示部门名，后续分镜将它移至楼层旁。
@@ -128,7 +129,7 @@
     const next=floors[floor+1];
     const gesture=coarse.matches?'轻触或上滑':'点击或滚动';
     $('forward').querySelector('span').textContent=!current?gesture+'进入大楼':
-      end?'从头浏览':id==='11'?'摘下眼镜，去三层':id==='19'?'走向窗边':
+      end?endLabel:id==='11'?'摘下眼镜，去三层':id==='19'?'走向窗边':
       n===count&&next?'前往'+next:gesture+'继续';
     point.classList.toggle('start',id==='10');point.querySelector('span').textContent=action||'';
     if(id==='10')point.setAttribute('aria-haspopup','dialog');
@@ -170,7 +171,13 @@
   // 保留上一镜直到新图解码完成。慢请求返回时检查序号，避免倒序覆盖。
   async function go(to){
     if(blocked()||to<0)return;
-    if(to>=scenes.length)to=0;
+    if(to>=scenes.length){
+      // 末幕还在加载时忽略连续翻页，显示后再前进才切换风格。
+      if(pending>=0&&retry.hidden)return;
+      $('business').href='../#home';
+      $('business').click();
+      return;
+    }
     const request=++token;
     retry.hidden=true;
     pending=to;
