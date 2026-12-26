@@ -188,6 +188,7 @@
     if(ray.intersectObject(focusObject,true).length)point.click();
   };
   function release(){
+    if(stage){stage.released=true;stage.mirror?.dispose()}
     update?.dispose?.();
     stage?.dispose();
     update=stage=focusObject=null;
@@ -238,6 +239,7 @@
   }
   function draw(){
     focusObject=update(local,quiet.matches?4.2:elapsed,stage.camera.aspect);
+    stage.updateActors?.(quiet.matches?4.2:elapsed);
     const cam=stage.camera;
     if(walking.x||walking.z){
       const forward=cam.getWorldDirection(projected);
@@ -372,7 +374,7 @@
   async function init(){
     renderer=new T.WebGLRenderer({canvas:$('space'),antialias:devicePixelRatio<1.8,powerPreference:'high-performance',stencil:false});
     renderer.shadowMap.type=T.PCFSoftShadowMap;
-    optics=window.createOptics(renderer);
+    optics=window.createOptics(renderer,()=>{dirty=true});
     picture=new T.TextureLoader().load(img('B00'),()=>{dirty=true});
     const gardenLoaded=new Promise(resolve=>{
       garden=new T.TextureLoader().load('../dongmazhai-home/img/garden.jpg',resolve,undefined,()=>resolve());

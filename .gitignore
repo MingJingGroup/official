@@ -61,3 +61,10 @@
 !/journey/cast/SOURCES.md
 !/dongmazhai-home/img/garden.jpg
 !/dongmazhai-home/img/oak.jpg
+
+!/journey/surfaces.js
+!/journey/surfaces/
+/journey/surfaces/*
+!/journey/surfaces/*.jpg
+!/journey/surfaces/*.hdr
+!/journey/surfaces/SOURCES.md

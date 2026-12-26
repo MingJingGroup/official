@@ -1,7 +1,8 @@
 // 探针只在材质环境变化时生成。镜头转动时由每个表面的法线和粗糙度决定反光。
-window.createOptics = renderer => {
+window.createOptics = (renderer,invalidate) => {
   'use strict';
   const T=THREE,gl=renderer.getContext(),probes=new Map();
+  const surfaces=createSurfaces(renderer,invalidate);
   let generator;
   function probe(kind){
     if(probes.has(kind))return probes.get(kind);
@@ -36,6 +37,7 @@ window.createOptics = renderer => {
     if(!renderer.capabilities.isWebGL2||stage.scene.environment)return;
     const kind=['cinema','tech','arcade'].includes(name)?'studio':
       ['arrival','childhood','future'].includes(name)?'outside':'daylight';
+    stage.lightRig=kind;
     const env=probe(kind);
     stage.probe=env.texture;
     const tuned=new Set();
@@ -53,8 +55,11 @@ window.createOptics = renderer => {
         m.needsUpdate=true;
       }
     });
+    surfaces.prepare(stage);
+    surfaces.environment(kind,stage,generator);
   }
   function clearProbes(){
+    surfaces.dispose();
     for(const env of probes.values())env.dispose();
     generator?.dispose();probes.clear();
   }
@@ -66,7 +71,7 @@ window.createOptics = renderer => {
   const half=new T.WebGLRenderTarget(1,1,{depthBuffer:false,stencilBuffer:false});
   const glow=half.clone();
   const uniforms={source:{value:null},depth:{value:null},field:{value:half.texture},halo:{value:glow.texture},
-    stride:{value:new T.Vector2()},clip:{value:new T.Vector2()},focus:{value:1},bloom:{value:.13}};
+    stride:{value:new T.Vector2()},clip:{value:new T.Vector2()},focus:{value:1},bloom:{value:.13},grade:{value:new T.Vector3()}};
   const vertexShader='varying vec2 uv0;void main(){uv0=uv;gl_Position=vec4(position.xy,0.,1.);}';
   const pass=code=>new T.ShaderMaterial({
     uniforms,depthTest:false,depthWrite:false,vertexShader,
@@ -75,6 +80,7 @@ window.createOptics = renderer => {
       uniform sampler2D source,depth,field,halo;
       uniform vec2 stride,clip;
       uniform float bloom,focus;
+      uniform vec3 grade;
       float eye(vec2 uv){
         float d=texture2D(depth,uv).r;
         return clip.x/(1.-d*(1.-clip.x/clip.y));
@@ -135,12 +141,19 @@ window.createOptics = renderer => {
       else spread=texture2D(halo,uv0+r).rgb+texture2D(halo,uv0-r).rgb+
         texture2D(halo,uv0+vec2(-r.x,r.y)).rgb+texture2D(halo,uv0+vec2(r.x,-r.y)).rgb;
       c+=bloom*(.21*spread+.16*local.rgb);
+      // 保留亮部色阶，在光源周围叠加少量水平散射。主画面仍逐像素采样。
+      vec2 streak=vec2(.013,0.);
+      vec3 leak=texture2D(halo,uv0+streak).rgb+texture2D(halo,uv0-streak).rgb;
+      c+=grade.z*leak*vec3(.032,.038,.047);
       vec3 over=max(c-.75,vec3(0.));
       c=min(c,.75)+over/(1.+over*2.25);
       c=mix(c,c*c*(3.-2.*c),.24);
       float l=luma(c);
       c=mix(c,vec3(l),.05);
-      c+=vec3(-.008,.002,.014)*(1.-l)+vec3(.014,.003,-.01)*l;
+      float mids=4.*l*max(0.,1.-l);
+      c+=vec3(-.012,.008,.023)*(1.-l)*grade.x+vec3(.026,.006,-.017)*l*grade.y;
+      c+=mids*vec3(.018,.016,.009);
+      c*=1.-.072*smoothstep(.12,.55,dot(uv0-.5,uv0-.5));
       float grain=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00583))))-.5;
       gl_FragColor=vec4(c+grain*.010,1.);
     }`);
@@ -148,6 +161,7 @@ window.createOptics = renderer => {
   quad.frustumCulled=false;scene.add(quad);
   let bypass=false;
   function render(stage){
+    stage.mirror?.refresh();
     renderer.getDrawingBufferSize(size);
     if(bypass)return direct(stage);
     if(!target||size.x!==target.width||size.y!==target.height){
@@ -155,7 +169,7 @@ window.createOptics = renderer => {
       const pixels=size.x*size.y;
       const msaa=pixels<4100000&&gl.getParameter(gl.MAX_SAMPLES)>1;
       const Ctor=msaa?T.WebGLMultisampleRenderTarget:T.WebGLRenderTarget;
-      const hdr=!mobile&&pixels<4100000&&gl.getExtension('EXT_color_buffer_float')
+      const hdr=!mobile&&pixels<5500000&&gl.getExtension('EXT_color_buffer_float')
         &&(!msaa||gl.getInternalformatParameter(gl.RENDERBUFFER,gl.RGBA16F,gl.SAMPLES)?.includes(4));
       target=new Ctor(size.x,size.y,{
         minFilter:T.NearestFilter,magFilter:T.NearestFilter,stencilBuffer:false,
@@ -175,7 +189,10 @@ window.createOptics = renderer => {
     }
     uniforms.clip.value.set(stage.camera.near,stage.camera.far);
     uniforms.focus.value=.5*size.y*stage.camera.projectionMatrix.elements[5];
-    uniforms.bloom.value=stage.probe===probes.get('studio')?.texture ? .18:.135;
+    if(stage.lightRig==='studio')uniforms.grade.value.set(1.16,.49,1.);
+    else if(stage.lightRig==='outside')uniforms.grade.value.set(.63,.92,.64);
+    else uniforms.grade.value.set(.58,.61,.33);
+    uniforms.bloom.value=stage.lightRig==='studio' ? .18:.135;
     renderer.setRenderTarget(target);direct(stage);
     for(const m of [gather,scatter,finish]){
       quad.material=m;
