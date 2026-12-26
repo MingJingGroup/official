@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>明境 MINGJING · 创始人视角</title>
+<link rel="icon" href="../mark.svg">
+<link rel="preload" as="script" href="./cast/models.js">
+<link rel="stylesheet" href="./tour.css?v=light1">
+<link rel="stylesheet" href="./range.css">
+<script defer src="../dongmazhai-home/js/three.min.js"></script>
+<script defer src="./kit.js?v=atrium1"></script>
+<script defer src="./flora-mesh.js?v=1"></script>
+<script defer src="./flora.js?v=1"></script>
+<script defer src="./hair.js?v=atrium1"></script>
+<script defer src="./actors.js?v=atrium1"></script>
+<script defer src="./atrium-mesh.js?v=1"></script>
+<script defer src="./atrium.js?v=1"></script>
+<script defer src="./architecture.js?v=atrium1"></script>
+<script defer src="./visions.js?v=atrium1"></script>
+<script defer src="./range.js"></script>
+<script defer src="./surfaces.js?v=atrium1"></script>
+<script defer src="./optics.js?v=portrait4"></script>
+<script defer src="./tour.js?v=atrium1"></script>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+ <symbol id="arrow" viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></symbol>
+ <symbol id="plus" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></symbol>
+</svg>
+<div id="world">
+ <canvas id="space" aria-hidden="true"></canvas>
+ <div id="shading"></div><div id="visor"></div><div id="cut"></div>
+ <header><div class="brand"><svg viewBox="0 0 54 48" aria-hidden="true"><path d="M3 43V23L20 6l17 17v20H3ZM16 43V23L33 6l17 17v20H37M26.5 43V28"/><circle cx="45" cy="8" r="3.5"/></svg><strong>明境</strong><span>MINGJING</span></div></header>
+ <main id="hud" hidden>
+  <nav aria-label="楼层导航" id="floors"></nav>
+  <section class="scene-copy" aria-live="polite" aria-atomic="true">
+   <div class="chapter" id="chapter"></div><h1 id="headline"></h1><p id="summary"></p>
+  </section>
+  <button id="point" hidden><i><svg><use href="#plus"/></svg></i><span></span></button>
+  <div id="vrNav" hidden aria-label="切换眼镜场景"></div>
+  <div id="actions">
+   <button id="forward"><svg class="mouse" viewBox="0 0 18 28"><rect x="1" y="1" width="16" height="26" rx="8"/><path d="M9 6v5"/></svg><svg class="swipe" viewBox="0 0 20 24"><path d="M3 12l7-7 7 7m-14 7 7-7 7 7"/></svg><span></span></button>
+   <small id="explore">拖动环顾　·　W A S D 移动　·　双击回正</small>
+   <div class="steps"><span id="shot"></span><div id="bars"></div><button id="prev" aria-label="上一镜"><svg><use href="#arrow"/></svg></button><button id="next" aria-label="下一镜"><svg><use href="#arrow"/></svg></button></div>
+  </div>
+ </main>
+ <div id="outro" hidden><div>明境 MINGJING</div><h2>让好创意，走进日常。</h2></div>
+ <div id="game" hidden>
+  <div id="range" role="group" aria-label="能量靶场"></div>
+  <div id="stats" aria-live="polite"></div>
+  <div class="match"><button id="leave">退出游戏</button><button id="continue">继续游览 <svg><use href="#arrow"/></svg></button></div>
+ </div>
+</div>
+<div id="loading" role="status"><div>明境 <small>MINGJING</small></div><b></b><p>正在走近明境</p></div>
+<section id="preview" hidden role="dialog" aria-modal="true" aria-labelledby="cardTitle">
+ <article>
+  <button class="close" aria-label="关闭预览"><svg><use href="#plus"/></svg></button>
+  <div id="plate"><img id="picture" alt=""><div id="tabs"></div></div>
+  <div class="text"><div id="category" class="chapter"></div><h2 id="cardTitle"></h2>
+   <p id="description"></p><small id="notice"></small>
+   <div class="cardButtons"><button id="back">返回游览</button><a href="../dongmazhai-home/" target="_blank" rel="noopener">查看完整案例 <svg><use href="#arrow"/></svg></a></div>
+  </div>
+ </article>
+</section>
+<a id="skip" href="../#home" target="_top">跳过动画，直接进入官网<svg viewBox="0 0 24 24"><path d="M4 6l6 6-6 6M12 6l6 6-6 6"/></svg></a>
+</body>
+</html>

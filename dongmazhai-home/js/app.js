@@ -235,20 +235,80 @@ const lampPoses=[[24,"living",97,14,8.36,5.12,6.27,8.72,1.55],[13,"sw",104,19,3.
 
 
 // model.js
+// 使用相机深度重建每个像素附近的表面，在墙角、柜缝和摆件底部生成接触阴影。
+// WebGL 1 回退到原有光源、地面接触图和阴影贴图，不要求额外扩展。
+function contactPass(T,renderer){
+ if(!renderer.capabilities.isWebGL2)return null;
+ const target=new T.WebGLRenderTarget(1,1,{depthTexture:new T.DepthTexture(1,1,T.UnsignedIntType)});
+ const scene=new T.Scene(),camera=new T.OrthographicCamera(-1,1,1,-1,0,1);
+ const size=new T.Vector2(),uniforms={
+  image:{value:target.texture},depth:{value:target.depthTexture},pixel:{value:new T.Vector2()},
+  projection:{value:new T.Vector2()},clipPlanes:{value:new T.Vector2()},radius:{value:.22}
+ };
+ const material=new T.ShaderMaterial({uniforms,depthTest:false,depthWrite:false,
+  vertexShader:`varying vec2 coord;
+   void main(){coord=uv;gl_Position=vec4(position.xy,0.,1.);}`,
+  fragmentShader:`varying vec2 coord;
+   uniform sampler2D image,depth;
+   uniform vec2 projection,pixel,clipPlanes;
+   uniform float radius;
+   vec3 surface(vec2 uv){
+    float d=texture2D(depth,uv).r;
+    float z=clipPlanes.x*clipPlanes.y/(clipPlanes.y-d*(clipPlanes.y-clipPlanes.x));
+    return vec3((2.*uv-1.)*projection*z,-z);
+   }
+   void main(){
+    vec3 color=texture2D(image,coord).rgb;
+    vec3 p=surface(coord);
+    vec3 n=normalize(cross(dFdx(p),dFdy(p)));
+    float occlusion=0.;
+    if(-p.z<clipPlanes.y*.95){
+     float phase=6.2831853*fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))));
+     vec2 delta=vec2(cos(phase),sin(phase));
+     vec2 span=min(vec2(.13),radius/(-2.*p.z*projection));
+     for(int i=0;i<16;i++){
+      float t=(float(i)+.7)/16.;
+      vec2 offset=floor(delta*(vec2(1.5)+t*t*span/pixel)+.5)*pixel;
+      vec3 v=surface(coord+offset)-p;
+      float l=max(length(v),.0001);
+      occlusion+=max(0.,dot(v,n)/l-.045)*(1.-smoothstep(.02,radius,l));
+      delta=mat2(-.73737,.67549,-.67549,-.73737)*delta;
+     }
+    }
+    color*=1.-min(.54,occlusion*.106);
+    gl_FragColor=vec4(color,1.);
+   }`
+ });
+ const quad=new T.Mesh(new T.PlaneGeometry(2,2),material);scene.add(quad);
+ return {
+  draw(room,cam,top){
+   renderer.getDrawingBufferSize(size);
+   target.setSize(size.x,size.y);
+   uniforms.pixel.value.set(1/size.x,1/size.y);
+   uniforms.projection.value.set(1/cam.projectionMatrix.elements[0],1/cam.projectionMatrix.elements[5]);
+   uniforms.clipPlanes.value.set(cam.near,cam.far);uniforms.radius.value=top?.56:.29;
+   renderer.setRenderTarget(target);renderer.render(room,cam);renderer.setRenderTarget(null);
+   renderer.render(scene,camera)
+  },
+  dispose(){target.dispose();material.dispose();quad.geometry.dispose()}
+ }
+}
 // 剖切模型与室内漫游共用这个场景。只有室内视角显示屋顶、上部墙体与灯具。
 function createHouse(canvas,isB=false){
-const T=THREE,scene=new T.Scene(),cam=new T.PerspectiveCamera(68,1,.025,95);
+const T=THREE,scene=new T.Scene(),cam=new T.PerspectiveCamera(68,1,.055,95);
 const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,preserveDrawingBuffer:true});
-renderer.setPixelRatio(Math.min(Math.max(1.5,devicePixelRatio),2.5));
+const contacts=contactPass(T,renderer);
 renderer.shadowMap.enabled=true; renderer.shadowMap.type=T.PCFSoftShadowMap;
+renderer.shadowMap.autoUpdate=false;
 const high=new T.Group(),base=new T.Group(),garden=new T.Group(),ground=new T.Group();scene.add(base,high,garden,ground);
 const sun=new T.DirectionalLight(0xffebcd,.73),ambient=new T.HemisphereLight(0xfffafa,0xf2e7d9,.93);
-sun.position.set(11,18,16);sun.target.position.set(6.5,0,6);sun.castShadow=true;
+sun.position.set(1,7.9,22);sun.target.position.set(6.5,0,6);sun.castShadow=true;
 Object.assign(sun.shadow.camera,{left:-10,right:10,top:10,bottom:-10,near:.1,far:40});
-sun.shadow.mapSize.set(4096,4096);sun.shadow.bias=-.00025;sun.shadow.normalBias=.012;
+const shadowSize=Math.min(renderer.capabilities.maxTextureSize,innerWidth<700?2048:4096);
+sun.shadow.mapSize.set(shadowSize,shadowSize);sun.shadow.bias=-.00012;sun.shadow.normalBias=.006;
 scene.add(ambient,sun,sun.target);
 const plaster=0xf8f4ea, oak=0xd5aa7c, ash=0xeacba7,dark=0x805c41,metal=0x3a3531,white=0xfffaed,linen=0xe0cfb6,leather=0xae7c53;
-const glass=new T.MeshPhongMaterial({color:0xb8d9df,transparent:true,opacity:.21,shininess:85,depthWrite:false}),
+const glass=new T.MeshPhongMaterial({color:0xcfe3e6,transparent:true,opacity:.13,shininess:85,depthWrite:false}),
 light=new T.MeshBasicMaterial({color:0xffebbd}),steel=new T.MeshPhongMaterial({color:0xb6c0bd,shininess:75});
 const pack=new Map(),cube=new T.BoxGeometry(),cyl=new T.CylinderGeometry(.5,.5,1,20),ball=new T.SphereGeometry(.5,18,12);
 let group=base;
@@ -357,14 +417,80 @@ up(()=>{
  for(let j=0;j<51;j++)round(3.23+j*.138,4.805,11.45,.096,3.96,.096,0x858682).rotation.x=Math.PI/2+.45;
 });
 group=garden;
-block([-80,-80,80,80],-1.1,-1.051,0xc9c4ae);
+// 远处的树丛与近处的草坪分开建模，台阶和门廊仍沿原尺寸。
+const grove=[];
+const turf=new T.MeshLambertMaterial({color:0xffffff});
+const lawn=add(new T.PlaneGeometry(48,48),6.675,-1.051,6.7,1,1,1,turf);
+lawn.rotation.x=-Math.PI/2;
+// 窗外树冠由多束交错的枝叶组成，枝叶纹理由本地生成，保留叶片间隙。
+function branchTexture(){
+ const sheet=document.createElement('canvas');sheet.width=sheet.height=512;
+ const ctx=sheet.getContext('2d');
+ function grow(x,y,a,len,level){
+  const u=x+Math.cos(a)*len,v=y+Math.sin(a)*len;
+  ctx.strokeStyle='#74604a';ctx.lineWidth=level*.95;
+  ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(u,v);ctx.stroke();
+  if(level){
+   for(let i=-1;i<=1;i++)grow(u,v,a+i*.52+(rnd()-.5)*.6,len*(.59+rnd()*.11),level-1);
+  }else{
+   for(let j=0;j<16;j++){
+    ctx.fillStyle=['#63774d','#aec183','#8ba15c','#b5c290','#718855'][Math.floor(rnd()*5)];
+    ctx.beginPath();ctx.ellipse(u+rnd()*46-23,v+rnd()*46-23,3+rnd()*4,2+rnd()*1.6,a+2*rnd()-1,0,Math.PI*2);ctx.fill()
+   }
+  }
+ }
+ grow(256,512,-Math.PI/2,148,5);
+ const tex=new T.CanvasTexture(sheet);tex.anisotropy=2;return tex
+}
+const leavesMap=branchTexture(),branches=[0xabb7a1,0xdfe4db,0xfff9de].map(color=>new T.MeshLambertMaterial({
+ map:leavesMap,color,alphaTest:.42,side:T.DoubleSide
+}));
+// 门廊外的树冠投影随建筑一并进入深度图，俯视时随庭院一起隐藏。
+const shadeScreen=new T.MeshBasicMaterial({map:leavesMap,alphaTest:.48,colorWrite:false,depthWrite:false,side:T.DoubleSide});
+for(const x of [2.2,5.9,8.6]){
+ const canopy=add(new T.PlaneGeometry(5,4),x,5.42,15.5,1,1,1,shadeScreen);
+ canopy.castShadow=true;canopy.rotation.z=x;
+}
+const bough=new T.PlaneGeometry(1,1);bough.translate(0,.5,0);
 for(let i=0;i<48;i++){
  const x=rnd()*30-8,z=i%2?-2-rnd()*7:21+rnd()*9;
- round(x,.95,z,.12,2,.12,0x846945);
- const crown=2.45+rnd()*1.4;
- for(let q=0;q<24;q++){
-  const m=rnd()*6.28,d=.41+rnd()*1.54;add(new T.IcosahedronGeometry(1,0),x+Math.sin(m)*d,crown+rnd()*2.35-1.4,z+Math.cos(m)*d,.41+.61*rnd(),.61+rnd()*.54,.71,[0x829363,0x97aa78,0xb6b989,0x758968,0x567842][q%5],m);
+ const h=2.85+rnd()*2;grove.push([x,z,h]);
+ add(new T.CylinderGeometry(.04,.115,h,9),x,h/2-1.05,z,1,1,1,0x846945);
+ for(let q=0;q<10;q++){
+  const a=q*2.4+i,stem=add(bough,x,h*(.48+q*.05)-1.06,z,2+rnd()*1.35,1.6+rnd()*1.55,1,branches[q%3],a);
+  stem.rotation.order='YXZ';stem.rotation.z=(q-9)*.105;
  }
+}
+{
+ const prevSeed=seed;
+ const grass=document.createElement('canvas');grass.width=grass.height=1536;
+ const c=grass.getContext('2d');
+ c.translate(768,768);c.scale(32,32);c.translate(-6.675,-6.7);
+ c.fillStyle='#808348';c.fillRect(-20,-20,60,56);
+ function patch(x,z,rx,rz,from,to){
+  c.save();c.translate(x,z);c.scale(rx,rz);
+  const fade=c.createRadialGradient(0,0,0,0,0,1);
+  fade.addColorStop(0,from);fade.addColorStop(1,to);
+  c.fillStyle=fade;c.fillRect(-1,-1,2,2);c.restore();
+ }
+ for(let i=0;i<360;i++){
+  patch(rnd()*42-15,rnd()*45-15,1+3*rnd(),.4+rnd()*2,i%2?'#303d20a0':'#c9ba6366','#8d883400');
+ }
+ for(const [x,z,h] of grove){
+  patch(x,z,1.2,.78,'#211904ef','#21190400');
+  patch(x+h*.56,z-h*.73,2.2,3.65,'#1a2713bf','#1a271300');
+  // 树下散生灌木，叶丛使用独立交叉面，走动时能看到枝叶层次。
+  for(let k=0;k<6;k++){
+   const h=.6+.93*rnd(),w=h*(1.2+rnd());
+   add(bough,x+3*rnd()-1.5,-1.06,z+rnd()-.5,w,h,1,branches[k%3],k*1.9);
+  }
+ }
+ for(let k=0;k<4;k++){
+  c.fillStyle=['#dae3a02e','#35320e4d','#b8985348','#181b133d'][k];
+  for(let i=0;i<71000;i++)c.fillRect(44*rnd()-16,46*rnd()-16,.025+rnd()*.06,.014+rnd()*.032);
+ }
+ for(const x of [-5,18])for(let i=0;i<44;i++)add(bough,x+(rnd()-.5)*1.35,-1.06,3+i*.44,2.25,.9+rnd()*.70,1,branches[i%3],i*2.39);
+ turf.map=new T.CanvasTexture(grass);turf.map.anisotropy=4;seed=prevSeed;
 }
 group=base;
 // 地面是亮光砖。边带末端做挡光唇，光从唇后上返，射灯只打向立面。
@@ -451,17 +577,49 @@ function cabinet(rect,height,n,co,front=1,bottom=.085){
 function books(x,y,z,count){
  const pal=[0x644431,0xeee2d0,0xb78563,0xd1c1ae,0x716c5e,0xc0ad9c,0x9da398,0xeddcc4];
  for(let k=0;k<count;k++){
- let h=.18+rnd()*.115;box(x,y+h/2,z+.037*k,.17+rnd()*.024,h,.031,pal[Math.floor(rnd()*pal.length)]);
+ const h=.18+rnd()*.115,w=.17+rnd()*.024,cz=z+.037*k,cover=pal[Math.floor(rnd()*pal.length)];
+ box(x,y+h/2,cz,w-.005,h-.005,.028,0xf0e8d6);
+ for(const sign of [-1,1])box(x,y+h/2,cz+sign*.015,w,h,.002,cover);
+ box(x+w/2,y+h/2,cz,.007,h,.032,cover);
+ for(const t of [.1,.76,.81])box(x+w/2+.0036,y+t*h,cz,.001,.003,.022,k%3?0xdac495:dark);
  }
 }
+function vessel(x,y,z,profile,material){
+ const geo=new T.LatheGeometry(profile.map(([r,h])=>new T.Vector2(r,h)),36);
+ return add(geo,x,y,z,1,1,1,material)
+}
 function kettle(x,y,z){
- oval(x,y+.085,z,.2,.148,.2,0x503a2b);round(x,y+.158,z,.12,.015,.12,dark);
- const handle=add(new T.TorusGeometry(.085,.009,8,28,Math.PI),x,y+.129,z,1,1,1,metal);handle.rotation.y=Math.PI/3;
- const spout=round(x+.08,y+.105,z,.036,.12,.036,dark);spout.rotation.z=-.86;
+ const clay=0x503a2b;
+ vessel(x,y,z,[[0,0],[.058,0],[.059,.009],[.076,.019],[.094,.047],[.1,.082],[.096,.11],[.082,.131],[.061,.143],[.061,.15],[0,.15]],clay);
+ vessel(x,y+.15,z,[[0,0],[.065,0],[.066,.006],[.051,.013],[0,.018]],dark);
+ oval(x,y+.174,z,.028,.022,.028,clay);
+ add(new T.TorusGeometry(.083,.009,8,32,Math.PI),x,y+.117,z,1,1.35,1,metal).rotation.y=1.28;
+ for(const k of [-1,1])oval(x+k*.024,y+.117,z-k*.081,.025,.026,.018,dark);
+ const curve=new T.CatmullRomCurve3([[.072,.075],[.105,.089],[.126,.126],[.145,.134]].map(([a,b])=>new T.Vector3(a,b,0)));
+ add(new T.TubeGeometry(curve,16,.014,10,false),x,y,z,1,1,1,clay);
+ oval(x+.145,y+.134,z,.004,.021,.021,0x241a17)
+}
+function teacup(x,y,z){
+ vessel(x,y,z,[[0,0],[.026,0],[.027,.007],[.033,.013],[.041,.048],[.043,.069],[.039,.069],[.037,.049],[.027,.018],[0,.018]],white);
+ round(x,y+.054,z,.075,.001,.075,0x85461b)
 }
 // 封闭底柜与顶柜之间只保留三列宽格，减少密集格口。
+// 叶片沿主脉折起，垂挂处保留细茎。
+function ivy(x,y,z,n,scale){
+ const leaf=new T.BufferGeometry();
+ leaf.setAttribute('position',new T.Float32BufferAttribute([0,0,0, .15,-.15,-.34, .24,-.42,-.45, .22,-1,0, .24,-.42,.45, .15,-.15,.34, .35,-.42,0],3));
+ leaf.setAttribute('uv',new T.Float32BufferAttribute([.5,1,.17,.85,0,.58,.5,0,1,.58,.83,.85,.5,.58],2));
+ leaf.setIndex([0,1,6,1,2,6,2,3,6,3,4,6,4,5,6,5,0,6]);leaf.computeVertexNormals();
+ for(let i=0;i<n;i++){
+  const a=i*2.4,offset=i*.036*scale,size=(.109-.002*i)*scale;
+  const ob=add(leaf,x+.009*Math.cos(a),y-offset,z+.015*Math.sin(a),size,size,size,[0x617a43,0x93a363,0x4a652c][i%3]);
+  ob.material.side=T.DoubleSide;ob.rotation.x=.89*Math.sin(a);ob.rotation.y=.5*Math.cos(a)
+ }
+ round(x,y-n*.018*scale,z,.004,n*.036*scale,.004,0x4a652c)
+}
 cabinet(fit.books,.72,5,white);
 up(()=>{
+ ivy(4.01,2.177,7.71,13,.92);ivy(4.016,1.65,10.21,12,.87);
  block([3.7,7.41,3.725,10.55],.72,2.63,0xac8059);
  for(let j=0;j<4;j++)box(3.85,1.67,7.424+j*1.037,.30,1.90,.028,oak);
  for(let j=0;j<5;j++){
@@ -483,53 +641,228 @@ block([4.56,7.13,8.12,9.98],.003,.014,0xd8c7ad);
 function pedestal(x,z,r,h,col){
  round(x,.031,z,r,.054,r,col);round(x,h/2,z,.074,h-.024,.074,col);round(x,h,z,r*1.27,.05,r*1.27,col)
 }
+// 按米制裁片建模。里外两面共用一圈缝口，收边的起伏、明暗和织纹随同一块布走。
+const upholstery=(()=>{
+ const pos=[],uv=[],rgb=[],indices=[];
+ function patch(cols,rows,tone,fn){
+  const color=new T.Color(tone),offset=pos.length/3;
+  for(let row=0;row<=rows;row++)for(let col=0;col<=cols;col++){
+   const [x,y,z,u,v,shade]=fn(col/cols,row/rows,col,row);
+   pos.push(x,y,z);uv.push(u*1.8,v*1.8);rgb.push(color.r*shade,color.g*shade,color.b*shade);
+   if(col&&row){
+    const i=offset+row*(cols+1)+col;
+    indices.push(i-cols-2,i-cols-1,i,i-cols-2,i,i-1);
+   }
+  }
+ }
+ // 圆角矩形周线。直边均匀布点，角部单独细分，避免大坐垫角上起棱。
+ function edge(a,b,r,n){
+  const rim=[];
+  for(let q=0;q<4;q++){
+   const sx=q===0||q===3?1:-1,sy=q<2?1:-1;
+   const steps=q%2?n:Math.max(6,Math.round(n*b/a));
+   for(let k=0;k<steps;k++){
+    const t=k*2/steps-1;
+    rim.push(q%2?[sx*t*(a-r),sy*b]:[sx*a,sy*t*(b-r)]);
+   }
+   for(let k=0;k<5;k++){
+    const t=(q+k/5)*Math.PI/2;
+    rim.push([sx*(a-r)+r*Math.cos(t),sy*(b-r)+r*Math.sin(t)]);
+   }
+  }
+  return rim;
+ }
+ // 软包的面、包边和侧围。抱枕在四角减薄，中部鼓起，背垫、座垫沿受力边压缩。
+ function pad(x,y,z,w,h,d,tone,kind,dir,phase,lean=0,roll=0,pillowOffset=null){
+  const pillow=kind==='pillow',seat=kind==='seat',back=kind==='back',arm=kind==='arm';
+  const horizontal=seat||kind==='rail';
+  const a=(arm?w:d)/2,b=(horizontal?w:h)/2,c=(horizontal?h:arm?d:w)/2;
+  const corners=pillow?.019:back?.051:seat?.059:.039;
+  const rim=edge(a,b,Math.min(corners,a*.5,b*.5),pillow?32:back?26:seat?22:13);
+  const bevel=Math.min(.044,c*.55,b*.42,a*.4),indent=Math.min(.32,bevel/Math.min(a,b));
+  // 展开半径、软包厚度、缝口明暗。滚边约 2 mm，里侧有一道细窄压线。
+  const profile=pillow?
+    [...Array.from({length:20},(_,i)=>{
+      const r=.95*(1-(1-i/20)**1.35);
+      return [r,Math.sqrt(1-r**4.2),1];
+    }),[.958,.32,.99],[.975,.147,.97],[.985,.049,.84],[.996,.024,1.03],[1,0,1]]:
+    [[0,1,1],[.28,.998,1],[.55,.975,1],[1-indent,.92,1],[1-indent*.61,.866,1],[1-indent*.29,.777,1],[1-indent*.115,.673,.98],
+     [1-indent*.086,.634,.86],[1-indent*.01,.607,1.02],[1+.0016/Math.min(a,b),.578,1.03],[1-indent*.003,.55,.95],
+     [1-indent*.041,.532,.83],[1-indent*.014,.46,.98],[1,.26,1],[1,0,1]];
+  const rings=profile.length-1;
+  patch(rim.length,rings*2,tone,(t,s,i,j)=>{
+   const [radius,depth,edgeTone]=profile[j>rings?2*rings-j:j];
+   const [u0,v0]=rim[i%rim.length];
+   const pu=u0/a,pv=v0/b;
+   let u=u0*radius,v=v0*radius;
+   const side=j<rings?1:-1;
+   let thick=c*depth,shade=edgeTone;
+   const wave=Math.sin(phase+pu*4.1+pv*2.5),stress=Math.sin(phase*2.3+pv*5.6-pu*2.1);
+   const fold=(slope)=>Math.pow(Math.max(0,Math.cos(slope)),4);
+   if(pillow){
+    // 裁布角在填充后向外舒展，边缘褶皱由缝口向内逐渐消失。
+    const tip=pu*pu*pv*pv,reach=radius**3;
+    u+=reach*pu*(.026*tip-.013+.005*wave);
+    v+=reach*pv*(.029*tip-.014+.006*stress);
+    // 每条褶从最近的裁边斜向延伸。褶长、起点错开，枕心保留连续鼓面。
+    const U=u/a,V=v/b;
+    const wrinkle=(along,inward,seed)=>{
+     const q=along+inward*(.21*Math.sin(4*along+seed)+.14*Math.sin(seed));
+     const strength=.58+.42*Math.sin(7*q+seed);
+     const l=.17+.25*strength;
+     return Math.exp(-((inward/l)**2))*strength*(fold(17*q+seed+Math.sin(5*q))+.52*fold(29*q-1.7*seed));
+    };
+    const pinch=wrinkle(U,1-V,phase)+wrinkle(U,1+V,phase+2)+wrinkle(V,1-U,phase-3)+wrinkle(V,1+U,phase+.7);
+    thick*=1-.165*(U*U+V*V)-.079*pinch+.025*Math.sin(3*U-2*V+phase);
+    shade*=1-.088*pinch-.185*Math.max(0,-V)**4;
+    v=Math.max(-b+.004,v);
+   }else{
+    const relaxed=back||seat;
+    const edge=radius**7;
+    const q=2*Math.PI*t+phase+.032*wave*(1-depth);
+    const wrinkle=(fold(q*16+stress)+.43*fold(q*26+2*wave))*(.6+.4*stress);
+    const folds=(relaxed?1:.17)*wrinkle*edge;
+    thick+=(relaxed?.0042:.0018)*depth*wave*radius-.005*depth*folds;
+    u+=pu*edge*(.0018*wave-.0028*folds);
+    v+=pv*edge*(.002*stress-.0038*folds);
+    shade*=1-.062*folds;
+    if(seat){
+     // 坐面后沿贴合靠背，下陷区和前端隆起保持连续。
+     thick-=.009*depth*Math.exp(-5*((u/a)**2+(v/b+.25)**2));
+     shade*=1-.22*Math.exp(-((v/b+.78)**2)*14)-.11*(u/a)**8;
+     if(pillowOffset!==null)shade*=1-.29*Math.exp(-(((u-pillowOffset)/.215)**4+((v+.022)/.089)**2));
+    }else shade*=1-.17*Math.max(0,-v/b)**3;
+    if(back)shade*=1-.092*(u/a)**8;
+   }
+   const normal=side*thick;
+   const dx=horizontal?v:arm?u:normal-lean*v;
+   const dy=horizontal?normal:v-roll*u;
+   const dz=arm?normal:u+roll*v;
+   return [x+dir*dx,y+dy,z+dz,u+normal*.51+phase,v+normal*.63,shade];
+  });
+ }
+ // 搭毯随扶手外侧下垂，折痕从内侧坐面连续绕过扶手，底端有错落的流苏。
+ function throwOver(x,z,dir){
+  const path=new T.CatmullRomCurve3([[-.03,.448,.757],[-.021,.464,.862],[-.008,.495,.936],[0,.598,.973],
+   [.012,.63,1.02],[.014,.635,1.087],[.011,.573,1.127],[.004,.4,1.145],[-.01,.235,1.168],[-.038,.151,1.19]].map(a=>new T.Vector3(...a)));
+  const folds=(u,v)=>{
+   const w=u-.5,angle=2*Math.PI*((4.27+.18*Math.sin(5*v))*u+.197*Math.sin(v*3+u*5)+.069*Math.sin(v*6-u*11));
+   const offset=Math.cos(angle)*.018+Math.sin(2*angle+.4)*.004;
+   const p=path.getPoint(v),normal=path.getTangent(v);
+   const shift=.017+offset;
+   return [x+dir*(.142+p.x+w*(.465+.072*v)+.017*Math.sin(6*v+4*w)),p.y+normal.z*shift-.043*w+.016*Math.sin(10*u)*v*v,z+p.z-normal.y*shift-.023*w,
+    u*1.7,v*2.4,(.92+.086*Math.cos(angle))*(Math.cos(u*Math.PI*24)>.9?1.12:1)];
+  };
+  patch(96,48,0xe1c6a4,folds);
+  for(let i=0;i<34;i++){
+   const [x0,y0,z0]=folds(i/33,1);
+   patch(3,4,0xe2c298,(u,v)=>[x0+(u-.5)*.008+v*.012*Math.sin(i*3.7+v),y0-v*(.075+.016*Math.sin(i*1.54)),
+    z0+v*(.017+.009*Math.cos(2*i))+.002*Math.sin(Math.PI*u),u*.012,v*.09,.85+.13*Math.sin(Math.PI*u)]);
+  }
+ }
+ function sofa(x,z,len,depth,dir,count,tone){
+  const study=count===2,seatTop=study?.477:.45,top=study?.875:.82;
+  const arm=study?.132:.12,span=(len-2*arm)/count,seatHeight=study?.168:.174;
+  const bottom=study?.143:.116,railTop=seatTop-seatHeight+.014;
+  for(const s of [-1,1])for(const t of [-1,1]){
+   const foot=add(new T.CylinderGeometry(.03,.019,bottom+.025,14),x+s*(depth*.5-.078),bottom*.5+.01,z+t*(len*.5-.077),1,1,1,study?ash:dark);
+   foot.rotation.x=-.064*t;foot.rotation.z=.064*s;
+  }
+  pad(x,(railTop+bottom)/2,z,depth-.024,railTop-bottom,len-.022,tone,'rail',dir,.52);
+  for(const j of [-1,1]){
+   const h=study?.655:.616;
+   pad(x,(bottom+h)/2,z+j*(len-arm)/2,depth,h-bottom,arm,tone,'arm',dir,j*3.8);
+  }
+  for(let k=0;k<count;k++){
+   const offset=(k-(count-1)/2)*span,phase=k*2.2+dir*3.1+x;
+   const seatTone=study?0xefdeca:0xf1ddc0;
+   const pillowOffset=offset?Math.sign(offset)*(span/2-(study?.259:.268)):null;
+   pad(x+dir*.062,seatTop-seatHeight/2,z+offset,depth-.134,seatHeight,span-.002,seatTone,'seat',dir,phase,0,0,pillowOffset);
+   const height=top-railTop-.004*Math.sin(phase)**2;
+   pad(x-dir*(depth/2-.035),railTop+.122,z+offset,.073,.274,span-.002,tone,'base',dir,phase);
+   pad(x-dir*(depth/2-.154),railTop+height/2,z+offset,.215,height,span-.002,tone,'back',dir,phase,.17+.018*Math.cos(phase),.008*Math.sin(phase));
+  }
+  for(const j of [-1,1]){
+   const size=study?.407:.398;
+   const offset=j*(len/2-arm-(study?.259:.268))+.015*Math.cos(x+j*5.5);
+   const front=study?-.008:-.026;
+   const hue=j<0?0xc67a45:0xf0d6b6;
+   pad(x+dir*front,seatTop+.173,z+offset,.207,size,size+.013,hue,'pillow',dir,x*2+j,.33+.042*Math.sin(z+j),j*.105+.046*Math.cos(x));
+  }
+  if(!study&&(!isB||dir<0))throwOver(x,z,dir);
+ }
+ function club(x,z,tone){
+  // 连续包围的扇形靠背，内外绗缝沿扶手逐渐降低，在两端闭合。
+  const radius=isB?.335:.352;
+  round(x,.083,z,.448,.15,.448,dark);
+  round(x,.156,z,.406,.027,.406,0x452c21);
+  // 内衬覆盖座圈和坐垫间的空隙。
+  round(x,.29,z,2*radius-.046,.206,2*radius-.046,tone);
+  const band=(a,b)=>Math.pow(.5+.5*Math.cos(a*29+b*.28),4);
+  patch(232,15,tone,(u,v)=>{
+   const a=u*2*Math.PI,pleat=band(a,v),r=radius-.019*(2*v-1)**4-.009*pleat;
+   return [x+Math.sin(a)*r,.154+.235*v,z-Math.cos(a)*r,a*radius,.235*v,(.78+.22*v)*(1-.18*pleat)];
+  });
+  // 由外沿跨过顶面回到座垫内侧，截面收口于端部。
+  patch(180,30,tone,(u,v)=>{
+   const a=(2*u-1)*1.96,t=Math.PI*v,cos=Math.cos(a),pleat=band(a,v);
+   const cap=Math.sqrt(Math.max(0,1-Math.max(0,(Math.abs(a)-1.77)/.19)**2));
+   const high=.498+.30*Math.pow(Math.cos((u-.5)*Math.PI),1.4);
+   const r=radius-.046+(.048-.008*pleat)*Math.cos(t)*cap;
+   const y=.324+(high-.324)*Math.pow(Math.sin(t),.82)-.006*pleat*Math.sin(t)-.061*(1-cap);
+   return [x+r*Math.sin(a),y,z-r*cos,a*radius,v*.76,(.87+.13*Math.sin(t))*(1-.16*pleat)];
+  });
+  patch(80,20,0xf0dcc2,(u,v)=>{
+   const a=u*2*Math.PI,t=v*Math.PI,r=Math.sin(t)**.56;
+   const dx=(radius-.065)*r*Math.sin(a),dz=(radius-.089)*r*Math.cos(a);
+   return [x+dx,.389+.066*Math.cos(t)+.008*r*r,z+.057+dz,dx,dz+.08*v,1-.14*r**6];
+  });
+  // 软圆枕从包扣向外放射出褶线。
+  patch(120,30,0xf2d5b2,(u,v)=>{
+   const t=v*Math.PI,a=u*2*Math.PI,r=Math.sin(t),fold=Math.pow(.5+.5*Math.cos(12*a+.4*r),5);
+   const dx=.184*r*Math.cos(a),dy=.171*r*Math.sin(a);
+   const dz=(.084-.041*Math.exp(-r*r*27)-.009*fold)*Math.cos(t)-dy*.33;
+   return [x+dx,.603+dy,z-.118+dz,dx,dy,.98-.089*fold*r-.18*Math.exp(-r*r*33)];
+  });
+  oval(x,.603,z-.066,.035,.035,.023,0xd9b994);
+ }
+ function build(map){
+  const geo=new T.BufferGeometry();
+  for(const [key,buffer,size] of [['position',pos,3],['uv',uv,2],['color',rgb,3]])geo.setAttribute(key,new T.Float32BufferAttribute(buffer,size));
+  geo.setIndex(indices);geo.computeVertexNormals();
+  pos.length=uv.length=rgb.length=indices.length=0;
+  const fabric=new T.MeshPhongMaterial({map,bumpMap:map,bumpScale:.00072,vertexColors:true,side:T.DoubleSide,shininess:7,specular:0x0e0b08});
+  add(geo,0,0,0,1,1,1,fabric);
+ }
+ return {pad,sofa,club,build};
+})();
 function chair(x,z,sign){
- soft(x,.435,z,.409,.05,.409,.06,linen);
- for(const k of [-1,1]){leg(x+sign*.175,z+k*.166,.425,.037,oak);leg(x-sign*.18,z+k*.166,.769,.035,oak)}
- soft(x-sign*.19,.762,z,.051,.126,.415,.02,oak);
-}
-// 小体量软座与可转向的圆靠背椅，所有坐具以米计。
-function settee(x,z,len,dir,col,depth=.73){
- const part=(x0,y,z0,w,h,d,r,c)=>soft(x+dir*x0,y,z+z0,w,h,d,r,c);
- for(const j of [-1,1])for(const k of [-1,1])leg(x+j*(depth/2-.095),z+k*(len/2-.095),.223,.045,dark);
- part(0,.235,0,depth-.025,.167,len-.02,.075,col);
- for(const j of [-1,1]){
-  part(0,.408,j*(len/2-.078),depth-.047,.39,.135,.04,col);
-  part(.056,.39,j*(len-.30)/4,depth-.188,.176,(len-.33)/2,.061,0xecdfcb);
-  part(-depth/2+.119,.61,j*(len-.27)/4,.209,.532,(len-.30)/2,.072,col);
+ upholstery.pad(x,.429,z,.411,.062,.415,0xe0c49f,'seat',sign,x+z);
+ for(const k of [-1,1]){
+  leg(x+sign*.175,z+k*.166,.415,.037,oak);
+  leg(x-sign*.18,z+k*.166,.748,.035,oak);
+  box(x,.384,z+k*.166,.359,.046,.026,oak);
  }
- oval(x-dir*.096,.64,z-.315*len,.225,.381,.379,0x9c7356).rotation.x=.25;
- oval(x-dir*.096,.61,z+.284*len,.205,.375,.421,0xc3b199).rotation.x=-.22;
+ // 白蜡木背板朝两肩包拢，端点落在靠背两根立柱上。
+ const first=group.children.length;
+ soft(x-sign*.19,.724,z,.05,.112,.411,.019,oak);
+ const geo=group.children[first].geometry,p=geo.attributes.position;
+ for(let i=0;i<p.count;i++)p.setX(i,p.getX(i)+sign*(p.getZ(i)**2*.86-p.getY(i)*.12-.012));
+ geo.computeVertexNormals();
 }
-// 客厅沙发统一为 2200 × 760 × 820，扶手各 120。座深与朝向按各组的家具边界。
+// 2200 × 760 × 820，座高 450，扶手各 120。平面布置、通道及碰撞边界沿用原数据。
 function roomSofa([l,n,r,s],dir){
- const x=(l+r)/2,z=(n+s)/2;
- const pad=(u,y,v,w,h,d,a,c)=>soft(x+u*dir,y,z+v,w-.036,h,d-.036,a,c);
- for(const t of [-1,1])for(const j of [-1,1])leg(x+t*.298,z+j*1.01,.17,.046,dark);
- pad(0,.214,0,.754,.156,2.2,.048,0xcab299);
- for(const j of [-1,1])pad(0,.422,1.04*j,.76,.39,.12,.038,linen);
- for(const j of [-1,0,1]){
-  pad(.059,.363,.653*j,.623,.174,.648,.065,0xecdfcb);
-  pad(-.27,.556,.653*j,.208,.528,.648,.059,linen);
-  if(j)pad(-.094,.622,.695*j,.184,.356,.408,.065,j===1?0xc3b199:0xaa7856);
-  for(const h of [.303,.416])box(x+dir*.371,h,z+.653*j,.005,.006,.544,0xbda68b);
- }
-}
-function club(x,z,col){
- round(x,.106,z,.448,.185,.448,dark);
- soft(x,.291,z,.641,.24,.601,.21,col);
- soft(x,.399,z+.045,.544,.113,.459,.153,0xecdfcb);
- for(let j=-14;j<=14;j++){
-  const a=j*.113;oval(x+Math.sin(a)*.291,.544-.07*Math.abs(a),z-.281*Math.cos(a),.13,.512-.125*Math.abs(a),.144,col);
- }
- oval(x,.583,z-.121,.37,.311,.18,0xcab299);
+ upholstery.sofa((l+r)/2,(n+s)/2,s-n,r-l,dir,3,0xe5ceb0);
 }
 const center=isB?6.395:5.725,deskLen=isB?2.6:2.4;
 soft(center,.733,8.55,(isB?1.04:.85)-.0255,.075,deskLen-.0255,.102,oak);
 for(const d of [-1,1])for(const k of [-1,1])leg(center+k*.142,8.55+d*(deskLen/2-.36),.70,.198,oak);
 box(center,.774,9.15,.12,.008,.238,0xb68a61);round(center,.778,9.32,.046,.006,.046,dark);
-kettle(center-.015,.772,8.22);round(center+.185,.808,8.26,.085,.072,.085,white);
-box(center-.145,.789,8.825,.22,.037,.28,plaster,.1);
+kettle(center-.015,.772,8.22);teacup(center+.185,.772,8.26);
+for(const h of [.773,.807])box(center-.145,h,8.825,.22,.003,.28,0x806b4d,.1);
+box(center-.145,.79,8.825,.216,.031,.272,0xf4eddf,.1);
+for(const h of [.781,.786,.796,.802])box(center-.132,h,8.96,.205,.0009,.002,0xcabda7,.1);
+for(const [dz,len] of [[-.065,.092],[-.048,.05],[.078,.041]])box(center-.145+dz*.1,.809,8.825+dz,len,.001,.006,0xead8aa,.1);
 // 胡桃木悬浮灯脊与一对高低不同的哑光黄铜弧环。间接光只朝上反射。
 up(()=>{
  const span=lounge.rail[3]-lounge.rail[1];
@@ -547,10 +880,10 @@ up(()=>{
 });
 if(isB){
  roomSofa(fit.sofa,1);roomSofa(fit.sofaB,-1);
- club(6.395,6.766,0x95a08a);pedestal(7.41,7.065,.36,.418,dark);
+ upholstery.club(6.395,6.766,0x95a08a);pedestal(7.41,7.065,.36,.418,dark);
  for(const x of [6.19,6.57]){round(x,.236,9.17,.245,.44,.245,dark);round(x,.449,9.17,.294,.068,.294,linen)}
 }else{
- club(7.57,7.27,0x909b82);
+ upholstery.club(7.57,7.27,0x909b82);
  chair(5.112,8.105,1);chair(5.112,8.99,1);round(5.91,.43,8.84,.33,.047,.33,ash);
  for(const x of [5.81,6.01])for(const z of [8.74,8.94])leg(x,z,.412,.038,oak);
 roomSofa(fit.sofa,1);
@@ -559,7 +892,7 @@ roomSofa(fit.sofa,1);
 round(7.80,.365,8.55,.46,.041,.68,dark);
 for(const [x,z] of [[7.80,8.315],[7.93,8.69],[7.67,8.69]])leg(x,z,.35,.058,dark);
 box(7.81,.399,8.66,.182,.024,.221,0xf3e7d3,.16);
-round(7.772,.425,8.42,.082,.078,.082,white);
+teacup(7.772,.386,8.42);
 }
 if(isB){
  round(5.12,.038,9.91,.25,.043,.25,metal);leg(5.12,9.91,1.456,.018,metal);round(5.12,1.461,9.91,.29,.206,.29,light)
@@ -621,13 +954,52 @@ up(()=>{
 });
 
 for(const ob of [...base.children.slice(diningStart),...high.children.slice(diningTop)])if(ob.position.x>4)ob.position.x+=.225;
+// 沿原 U 形边界内收踢脚和门板，台面按水槽尺寸留洞。
+const quartz=0xe8e1d6;
 for(const k of ['north','south','hob']){
- block(fit[k],0,.84,plaster);block(fit[k],.84,.87,0xdacaba);
+ const [l,n,r,s]=fit[k],side=k==='hob',front=k==='north'?1:-1;
+ const length=side?s-n:r-l,count=Math.round(length/.57),step=length/count;
+ block([l+.045,n+.055,r-.045,s-.055],0,.093,0x877c6f);
+ if(k==='south'){
+  block([l,n+.02,r,s],.093,.712,0x9a8b79);
+  for(const rect of [[l,n+.02,7.785,s],[8.555,n+.02,r,s],[7.785,n+.02,8.555,3.49],[7.785,3.87,8.555,s]])block(rect,.712,.84,0x9a8b79)
+ }else block([l+(side?.02:0),n,r,s-(k==='north'?.02:0)],.093,.84,0x9a8b79);
+ for(let j=0;j<count;j++){
+  const mid=(j+.5)*step;
+  function face(y,h,width,depth,co){
+   if(side)box(l+.01,y,n+mid,depth,h,width,co);
+   else box(l+mid,y,(front>0?s:n)-front*.01,width,h,depth,co)
+  }
+  face(.377,.555,step-.004,.02,plaster);
+  face(.746,.16,step-.004,.02,plaster);
+  for(const a of [.631,.802])face(a,.009,step*.42,.028,dark)
+ }
+ if(k!=='south')block(fit[k],.84,.87,quartz);
+ else for(const rect of [[l,n,7.785,s],[8.555,n,r,s],[7.785,n,8.555,3.49],[7.785,3.87,8.555,s]])block(rect,.84,.87,quartz);
 }
 box(9.22,.883,2.125,.478,.035,.742,metal);
-for(const z of [1.95,2.30])round(9.2,.912,z,.22,.034,.22,0x171612);
-box(8.17,.873,3.68,.83,.014,.43,steel);box(8.17,.883,3.68,.76,.008,.375,0x767472);
-round(8.16,1,3.94,.035,.37,.035,steel);box(8.16,1.18,3.835,.033,.032,.21,steel);
+for(const z of [1.95,2.30]){
+ round(9.2,.904,z,.208,.012,.208,0x171612);
+ for(const r of [.04,.095])add(new T.TorusGeometry(r,.006,6,36),9.2,.919,z,1,1,1,steel).rotation.x=Math.PI/2;
+ for(let j=0;j<4;j++){
+  const a=j*Math.PI/2;box(9.2+Math.cos(a)*.101,.933,z-Math.sin(a)*.101,.093,.03,.009,metal,a)
+ }
+ round(9.036,.915,z,.046,.028,.046,steel);
+ box(9.036,.93,z,.005,.002,.032,metal)
+}
+// 水槽按原中心和外沿尺寸建内壁、翻边及排水孔。
+for(const k of [-1,1]){
+ box(8.17+k*.398,.873,3.68,.034,.01,.43,steel);
+ box(8.17,.873,3.68+k*.201,.762,.01,.028,steel);
+ box(8.17+k*.381,.796,3.68,.006,.158,.38,steel);
+ box(8.17,.796,3.68+k*.187,.765,.158,.006,steel);
+}
+box(8.17,.722,3.68,.764,.011,.375,0x767472);
+round(8.17,.73,3.68,.081,.006,.081,steel);round(8.17,.734,3.68,.047,.003,.047,metal);
+const tapPath=new T.CatmullRomCurve3([[.87,3.94],[1.096,3.94],[1.16,3.919],[1.18,3.836],[1.153,3.747],[1.092,3.732]].map(([y,z])=>new T.Vector3(0,y,z)));
+add(new T.TubeGeometry(tapPath,30,.014,12,false),8.16,0,0,1,1,1,steel);
+round(8.16,.919,3.94,.044,.098,.044,steel);round(8.16,1.092,3.732,.038,.04,.038,steel);
+box(8.21,.94,3.94,.085,.013,.014,steel);
 up(()=>{
  for(let i=0;i<5;i++)box(9.386,2.05,.626+.75*i,.327,1.127,.741,oak);
  box(9.295,1.491,2.125,.51,.108,.89,metal);
@@ -738,7 +1110,7 @@ up(()=>{
   let a=j*2.4,h=.09+.038*Math.cos(a);
   const leaf=oval(.492+.097*Math.cos(a),1.854+.061*Math.sin(3*a),2.803+.103*Math.sin(a),.091,.043,h,j%2?0x637235:0x788b45);leaf.rotation.y=a;
  }
- for(let j=0;j<13;j++)oval(.615+.014*Math.sin(j),1.864-.039*j,2.814+.032*Math.cos(j*2),.056,.075,.064,j%2?0x596639:0x829735);
+ ivy(.617,1.864,2.814,14,1);
  for(const pos of [.525,2.837])for(let j=0;j<9;j++){
   round(pos+j*.043,1.858,.397+.042*(j%2),.079,3.67,.096,0xc6b69f);
   round(pos+j*.043+.09*(pos>2?-1:1),1.833,.31+.038*(j%2),.075,3.62,.073,0xf5f0e6)
@@ -799,8 +1171,8 @@ up(()=>{
  print(3.723,1.682,.596,.697,1.585,1,0x78644c,0xb6a282)
 });
 // 书房东墙预留入门回转区。小茶几错开办公椅后退路线。
-settee(3.065,1.65,1.48,-1,0xb4b9a2);pedestal(2.225,1.155,.325,.415,dark);
-round(2.225,.489,1.155,.082,.092,.082,white);
+upholstery.sofa(3.065,1.65,1.48,.74,-1,2,0xa8ad8e);pedestal(2.225,1.155,.325,.415,dark);
+teacup(2.225,.44,1.155);
 up(()=>print(3.426,1.65,.884,.848,1.694,-1,0x646953,0xb7ad85));
 plant(3.136,0,.63,.102,.923);
 // 三间卧室，东侧两间的衣柜沿原有凹位布置。西南窗下榻面压低至 420。
@@ -813,7 +1185,7 @@ for(const [x,z,d,w,col] of [[1.345,8.32,1,1.50,0xacb19a],[12.03,1.775,-1,1.50,0x
  soft(x+d*.636,.626,z,.423,.051,w+.067,.023,col);
  for(const sign of [-1,1]){
   soft(x-d*.698,.605,z+sign*w/4,.421,.182,w*.435,.072,white);
-  let p=oval(x-d*.568,.71,z+sign*w*.246,.252,.348,.491,sign===1?col:linen);p.rotation.z=.26*d;
+  // 三间卧室的靠枕由后面的精细软包网格提供，避免球形占位穿透布面。
   const u=head+d*.262,v=z+sign*(w/2+.203);
   soft(u,.359,v,.417,.235,.345,.034,oak);
   box(u+d*.208,.36,v,.014,.167,.316,ash);if(z===9&&sign===-1)continue;
@@ -921,6 +1293,10 @@ soft(7.09,.955,3.668,.684,1.90,.621,.044,0xbcb9b1);
 for(const t of [-1,1])box(7.09+t*.179,1.282,3.335,.352,1.212,.032,0xcac7be);
 for(const h of [.196,.515])box(7.09,h,3.335,.707,.306,.032,0xcac7be);
 box(7.283,1.458,3.314,.142,.084,.012,metal);
+for(const z of [.354,.674])box(7.09,z,3.317,.63,.016,.008,0x665f54);
+for(const x of [7.058,7.122])box(x,1.07,3.314,.012,.563,.016,steel);
+for(let j=0;j<4;j++)box(7.245+.025*j,1.444,3.306,.012,.004,.005,light);
+for(const x of [7.25,7.276])box(x,1.471,3.306,.016,.009,.004,light);
 // 客厅南门东侧明装圆柱柜机。其余空调按各自墙面旋转。
 round(9.28,.93,10.41,.40,1.86,.40,white);round(9.28,.043,10.41,.405,.083,.405,metal);
 round(9.28,1.851,10.41,.403,.028,.403,steel);
@@ -946,18 +1322,41 @@ up(()=>{box(.463,2.245,3.55,.394,1.042,.795,plaster);
 // 用 Blender 制作的软包和细木作替换同位置的轻量外形，按材质读取压缩的毫米坐标。
 for(const ob of base.children.slice()){
  const {x,y,z}=ob.position;
- if(((isB?[5.34,7.45]:[6.73]).some(cx=>Math.abs(cx-x)<.39)&&z>7.44&&z<9.66&&y>.29&&y<.65)||
-    (!isB&&x>7.61&&x<7.97&&z>8.2&&z<8.9&&y>.1&&y<=.435)||
+ if((!isB&&x>7.61&&x<7.97&&z>8.2&&z<8.9&&y>.1&&y<=.435)||
     (Math.abs(x-9.394)<.002&&y>.89&&y<1.1)||
     (!isB&&Math.abs(x-5.91)<.001&&Math.abs(y-.808)<.001)||
     (x>9.17&&y>.48&&y<.6&&z<7.79&&ob.scale.x<.037&&ob.scale.y<.05))base.remove(ob)
 }
 const from64=d=>new Uint16Array(Uint8Array.from(atob(d),x=>x.charCodeAt(0)).buffer);
+// 预制网格按材质混合了卧室与客厅的布件。只排除已重建的沙发、缝线和搭毯。
+const sofaBounds=isB?[fit.sofa,fit.sofaB]:[fit.sofa];
+const sofaCloth=new Set(['e0cfb6','b49b80','ecdfcb','cab299','aa8c70']);
 for(const [hex,p,t] of (isB?decorDataB:decorDataA)){
  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.BufferAttribute(Float32Array.from(from64(p),x=>x/5000),3));
- geo.setIndex(new T.BufferAttribute(from64(t),1));geo.computeVertexNormals();
+ let faces=from64(t);
+ if(sofaCloth.has(hex)){
+  const points=geo.attributes.position;
+  const within=new Uint8Array(points.count);
+  for(let i=0;i<points.count;i++){
+   const x=points.getX(i),y=points.getY(i),z=points.getZ(i);
+   within[i]=y>.19&&y<.85&&sofaBounds.some(([l,n,r,s])=>x>l-.03&&x<r+.03&&z>n-.025&&z<s+.10);
+  }
+  let end=0;
+  for(let i=0;i<faces.length;i+=3){
+   if(within[faces[i]]&&within[faces[i+1]]&&within[faces[i+2]])continue;
+   faces[end++]=faces[i];faces[end++]=faces[i+1];faces[end++]=faces[i+2];
+  }
+  if(!end)continue;
+  faces=faces.subarray(0,end);
+ }
+ geo.setIndex(new T.BufferAttribute(faces,1));geo.computeVertexNormals();
  let uv=new Float32Array(geo.attributes.position.count*2);
- for(let i=0;i<uv.length;i+=2){uv[i]=geo.attributes.position.getZ(i/2);uv[i+1]=geo.attributes.position.getY(i/2)}
+ // 原网格没有 UV。斜向展开能让顶面和侧面都保留织纹，避免靠垫曲面出现整片拉丝。
+ const pos=geo.attributes.position;
+ for(let i=0;i<pos.count;i++){
+  uv[i*2]=pos.getZ(i)+pos.getX(i)*.72;
+  uv[i*2+1]=pos.getY(i)+pos.getX(i)*.69
+ }
  geo.setAttribute('uv',new T.BufferAttribute(uv,2));
  const mat=new T.MeshPhongMaterial({color:parseInt(hex,16),side:T.DoubleSide,shininess:13,specular:0x161310});
  pack.set(hex+'craft',mat);add(geo,0,0,0,1,1,1,mat);
@@ -965,11 +1364,22 @@ for(const [hex,p,t] of (isB?decorDataB:decorDataA)){
 }
 // 将细微木纹和亚麻织纹按实际构件长轴展开。墙面、玻璃及电器保持独立材质。
 function grainMap(fabric){
- const n=1024,data=new Uint8Array(n*n*4);
- for(let i=0;i<n;i++)for(let j=0;j<n;j++){
-  const a=i*6.2831853/n,b=j*6.2831853/n;
-  const phase=b*42+Math.sin(b*2+a)*2+Math.sin(3*a+5*b)*.68;
-  const x=fabric?226+12*Math.cos(209*a)+8*Math.cos(211*b)+rnd()*12:227+9*Math.sin(phase)+5*Math.sin(phase*3)+7*Math.sin(phase*.5)+7*rnd()-11*Math.pow(Math.max(0,Math.cos(phase*4)),6);
+ const n=1024,data=new Uint8Array(n*n*4),tau=2*Math.PI;
+ const fibers=Float32Array.from({length:n},()=>rnd()-.5);
+ for(let j=0;j<n;j++)for(let i=0;i<n;i++){
+  const a=i*tau/n,b=j*tau/n;
+  let x;
+  if(fabric){
+   // 经纬交织，单根纤维的明暗和粗细略有差异。
+   const warp=Math.sin(a*192+fibers[j]*.45),weft=Math.sin(b*204+fibers[i]*.4);
+   x=230+9*warp*weft+9*fibers[i]+11*fibers[j]+(rnd()-.5)*33;
+  }else{
+   // 不同粗细的年轮随径切方向弯曲，并在局部形成山形纹和导管。
+   const ring=b*58+6*Math.sin(3*b+Math.sin(a)) +3*Math.sin(a*2+b*5)+.23*Math.sin(9*a+14*b);
+   const narrow=Math.cos(ring*2+.5*Math.sin(ring*5));
+   const pore=fibers[Math.floor(ring*1024/(58*tau))&1023];
+   x=231+9*Math.sin(ring*.5)+6*Math.sin(3*ring)+14*pore-18*Math.max(0,narrow)**6+(rnd()-.5)*13;
+  }
   const p=(n*j+i)*4;
   data[p]=data[p+1]=data[p+2]=Math.min(255,x);data[p+3]=255;
  }
@@ -981,7 +1391,7 @@ function groundShade(){
  const n=1024,data=new Uint8Array(n*n*4).fill(255);
  for(const b of [...walls,...Object.values(fit),[11.25,4.45,13.1,5.9],[.25,6.35,2.35,6.90]]){
   const [l,t,r,d]=b;if(t>=11)continue;
-  const strength=walls.includes(b)?.44:b===fit.table||b===fit.dining?.13:.38;
+  const strength=walls.includes(b)?.36:[fit.table,fit.dining,fit.desk,fit.studyTea,fit.coffee].includes(b)?.12:.31;
   for(let j=Math.max(0,Math.floor((t-.47)*n/11));j<Math.min(n,(d+.47)*n/11);j++){
    const z=j*11/n,dz=Math.max(0,t-z,z-d);
    for(let i=Math.max(0,Math.floor((l-.47)*n/13.35));i<Math.min(n,(r+.47)*n/13.35);i++){
@@ -1012,18 +1422,39 @@ for(const hex of [0x555457,0x444346,0x302f31,0x383639]){
  const m=pack.get(hex);m.map=stoneMap;m.shininess=7;m.specular.set(0x080808)
 }
 const grain=grainMap(false),cloth=grainMap(true);
+upholstery.build(cloth);
 for(const mat of pack.values()){
  const c=mat.color.getHexString();
- if(['d5aa7c','eacba7','805c41','ac8059','966c4b','b68a61'].includes(c))mat.map=grain;
- if(['aa8c70','d8c7ad','e0cfb6','ecdfcb','cab299','c6b69f','c3b199'].includes(c))mat.map=cloth;
+ if(['d5aa7c','eacba7','805c41','ac8059','966c4b','b68a61'].includes(c)){
+  mat.map=grain;mat.specular.set(0x30231a);mat.shininess=34
+ }
+ if(['aa8c70','d8c7ad','e0cfb6','ecdfcb','cab299','c6b69f','c3b199','b49b80','acb19a','889d9b','c69478','b4b9a2','95a08a','909b82'].includes(c)){
+  mat.map=cloth;mat.specular.set(0x130f0b);mat.shininess=6
+ }
+ if(['b7995e','b99d73','886748','ba9763','b69363'].includes(c)){mat.shininess=45;mat.specular.set(0xffbe71)}
+ if(['fffaed','f8f9f5','f8f9f9'].includes(c)){mat.shininess=52;mat.specular.set(0x474542)}
 }
 for(const layer of [base,high,ground])for(const mesh of layer.children){
- if(mesh.material===tileMat||!mesh.material.map||mesh.geometry!==cube)continue;
+ if(mesh.material===tileMat||!mesh.material.map)continue;
+ if(mesh.geometry.type==='ExtrudeGeometry'){
+  const {position:p,normal:n,uv}=mesh.geometry.attributes;
+  mesh.geometry.computeBoundingBox();
+  const size=mesh.geometry.boundingBox.getSize(new T.Vector3());
+  for(let i=0;i<p.count;i++){
+   const x=p.getX(i),y=p.getY(i),z=p.getZ(i),flat=Math.abs(n.getY(i))>.65;
+   let u,v;
+   if(flat){u=size.x>size.z?x:z;v=size.x>size.z?z:x}
+   else {u=Math.abs(n.getX(i))>.65?z:x;v=y}
+   uv.setXY(i,u*.75+mesh.position.x,v*1.45+mesh.position.z)
+  }
+  continue
+ }
+ if(mesh.geometry!==cube)continue;
  const geo=mesh.geometry=cube.clone(),p=geo.attributes.position,n=geo.attributes.normal;
  const {x,y,z}=mesh.scale;
  for(let i=0;i<p.count;i++){
   const d1=n.getX(i)?z:x,d2=n.getY(i)?z:y,u=(n.getX(i)?p.getZ(i):p.getX(i))*d1,v=(n.getY(i)?p.getZ(i):p.getY(i))*d2;
-  const stone=mesh.material.map===stoneMap;geo.attributes.uv.setXY(i,(d1>d2?u:v)*(stone?2.25:.95),(d1>d2?v:u)*(stone?2.25:1.38))
+  const stone=mesh.material.map===stoneMap;geo.attributes.uv.setXY(i,(d1>d2?u:v)*(stone?2.25:.74)+mesh.position.x,(d1>d2?v:u)*(stone?2.25:1.42)+mesh.position.z)
  }
 }
 
@@ -1049,7 +1480,12 @@ for(const g of [base,high,garden,ground]){
   const mesh=new T.Mesh(merged,m);mesh.castShadow=list[0].castShadow;mesh.receiveShadow=true;g.add(mesh);
  }
 }
-const tint=new T.Color(0xe6e1d7),sky=new T.Color(0xd4e2e6);
+const tint=new T.Color(0xe6e1d7),sky=new T.Color(0xe5f0f6);
+// 南北窗漫射天光。灯位仍由原方案确定。
+const daylight=windowsPlan.map(([l,r,z])=>{
+ const fill=new T.PointLight(0xe3efff,.66,5.6,2);
+ fill.position.set((l+r)*.5,2.32,z?10.72:.28);scene.add(fill);return fill
+});
 const spots=[];
 for(const [x,y,z,dist] of [[.74,1.46,3.55,1.45],[12.11,1.66,3.31,1.05],[12.11,1.66,7.04,1.05],[isB?6.395:5.725,1.85,8.55,3.55],[4.45,2.1,9.1,3.1],[4.31,1.5,6.9,2.1],[5.1,1.56,2.22,3.25],[6.82,1.40,7.493,2.45],[9.16,1.96,7.175,1.22],[1.2,1.66,2,3],[.58,1.1,1.08,.78],[.656,1.465,2.49,1.33],[6,1.95,2.125,2.4],[4.3,.38,11.68,1.8],[8.2,2.2,5.05,2.55],[1.78,2.6,8.35,3],[11.35,2.55,8.45,3],[11.36,2.4,2.1,3],[1.21,2.39,5.14,2.6]]){
  const s=new T.PointLight(0xffd497,.35,dist,2);s.position.set(x,y,z);spots.push(s);scene.add(s)
@@ -1062,13 +1498,49 @@ tileMat.onBeforeCompile=shader=>{
  shader.fragmentShader='varying vec4 vScreen;uniform sampler2D floorView;uniform float floorMix;\n'+shader.fragmentShader.replace('#include <tonemapping_fragment>',
  'vec2 reflectionUV=vScreen.xy/vScreen.w*vec2(.5,-.5)+.5;gl_FragColor.rgb=mix(gl_FragColor.rgb,texture2D(floorView,reflectionUV).rgb,floorMix);\n#include <tonemapping_fragment>');
 };
+// 真实光照与摆放仍然由室内模型计算。外景只出现在外围植被之后。
+const surfaceAssets=window.mjSurfaces||{};
+const controller=new AbortController();
+let distantView;
+function loadSurface(name,apply){
+ const src=surfaceAssets[name]||'img/'+name+'.jpg';
+ if(location.protocol==='file:'&&!surfaceAssets[name])return;
+ new T.TextureLoader().load(src,t=>{
+   if(controller.signal.aborted){t.dispose();return}
+   apply(t);draw();
+ },undefined,()=>{}); // 离线缺图继续使用程序材质。
+}
+loadSurface('garden',map=>{
+ // 非全景林景横向镜像接续，避免球面经线处出现亮度跳变。
+ map.wrapS=T.MirroredRepeatWrapping;map.repeat.set(2,.70);map.offset.set(.19,.12);
+ distantView=new T.Mesh(new T.SphereGeometry(38,64,36),new T.MeshBasicMaterial({map,side:T.BackSide}));
+ distantView.position.set(6.6,.25,5.5);distantView.rotation.y=-.15;
+ garden.add(distantView);
+});
+loadSurface('oak',map=>{
+ map.wrapS=map.wrapT=T.MirroredRepeatWrapping;
+ map.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
+ map.repeat.set(.42,.52);
+ for(const mat of pack.values())if(mat.map===grain){
+   mat.map=map;
+   mat.bumpMap=map;mat.bumpScale=.00042;
+   mat.onBeforeCompile=shader=>{
+     shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',
+      'vec3 oakSample=texture2D(map,vUv).rgb; float fiber=dot(oakSample,vec3(.30,.59,.11)); diffuseColor.rgb *= clamp(.90 + (fiber - .562)*.78,.48,1.2);');
+   };
+   mat.needsUpdate=true;
+ }
+ grain.dispose()
+});
 let top=true,night=false,yaw=.15,pitch=.99,dist=16.8,px=8.15,pz=9.83,eye=1.58,fov=68,grabbing=null,enabled=false;
 const focus=new T.Vector3(6.675,0,6.74),keys=new Set();
 function draw(){
  if(!enabled)return;
+ if(distantView)distantView.material.color.setHex(night?0x132037:0xfffaf0);
  high.visible=garden.visible=!top;scene.background=top?tint:night?new T.Color(0x152434):sky;
- strip.color.set(night?0xcca073:0xfff6de);lens.color.set(night?0x252421:0xfff2cc);ambient.intensity=top?.62:night?.29:.655;sun.intensity=top?.475:night?.018:.69;
- for(const s of spots)s.intensity=top?0:night?1.45:.59;
+ strip.color.set(night?0xffdda6:0xfff6de);lens.color.set(night?0x252421:0xfff2cc);ambient.intensity=top?.72:night?.34:.61;sun.intensity=top?.46:night?.018:.82;
+ for(const s of spots)s.intensity=top?0:night?1.58:.91;
+ for(const s of daylight)s.intensity=top?0:night?.07:.72;
  cam.fov=top?50:Math.min(110,fov+(cam.aspect<1?(1-cam.aspect)*51:0));
  cam.updateProjectionMatrix();
  if(top){
@@ -1077,21 +1549,25 @@ function draw(){
  }else{
   cam.position.set(px,eye-Math.min(7,Math.max(0,Math.floor((pz-12.8)/.3)))*.15,pz);cam.rotation.order='YXZ';cam.rotation.set(pitch,-yaw,0)
  }
- mix.value=top?0:night?.21:.13;
+ mix.value=top?0:night?.18:.135;
  if(!top){
   mirrorCam.copy(cam);mirrorCam.position.y=-cam.position.y;mirrorCam.rotation.x=-pitch;ground.visible=false;
   renderer.setRenderTarget(reflection);renderer.render(scene,mirrorCam);renderer.setRenderTarget(null);ground.visible=true;
  }
- renderer.render(scene,cam)
+ if(contacts)contacts.draw(scene,cam,top);else renderer.render(scene,cam)
 }
 function resize(){if(enabled&&canvas.clientWidth&&canvas.clientHeight){
- const w=canvas.clientWidth,h=canvas.clientHeight;cam.aspect=w/h;renderer.setSize(w,h,false);reflection.setSize(Math.min(1680,w*1.4),Math.min(1200,h*1.4));draw()}}
+ const w=canvas.clientWidth,h=canvas.clientHeight;cam.aspect=w/h;
+ const ratio=Math.min(Math.max(1.5,devicePixelRatio),2,Math.sqrt(3000000/(w*h)));
+ if(renderer.getPixelRatio()!==ratio)renderer.setPixelRatio(ratio);
+ renderer.setSize(w,h,false);reflection.setSize(Math.min(1080,w),Math.min(780,h));draw()}}
 let bathClosed=false;
 const slidePos=bathLeaf.map(o=>o.position.z);
 // 推门前检查人的位置，避免刚穿门时闭合，门板与碰撞边界同步。
 function doorState(close,force=false){
  if(!force&&close&&Math.abs(px-2.09)<.215&&pz>=5.00&&pz<=6.22)return false;
  bathClosed=close;
+ renderer.shadowMap.needsUpdate=true;
  bathLeaf.forEach((o,k)=>o.position.z=slidePos[k]+(close?.886:0));
  $('bathToggle').textContent=close?'打开卫浴门':'合上卫浴门';
  $('bathToggle').setAttribute('aria-pressed',String(close));
@@ -1137,7 +1613,7 @@ function step(k,down){if(!enabled||top)return;if(down&&!free(px,pz)){
  if(free(x,z)){px=x;pz=z;eye=1.57;found=true;break}}
  if(found)break}
 }if(down){keys.add(k);if(!frameId)frameId=requestAnimationFrame(walk)}else keys.delete(k)}
-const controller=new AbortController();window.addEventListener('blur',()=>keys.clear(),{signal:controller.signal});
+window.addEventListener('blur',()=>keys.clear(),{signal:controller.signal});
 for(const event of ['keydown','keyup'])window.addEventListener(event,e=>{
  if(!enabled||top||e.ctrlKey||e.altKey||e.metaKey)return;
  const k=e.key.toLowerCase();if(['arrowup','arrowdown','arrowleft','arrowright','w','s','a','d'].includes(k)){e.preventDefault();step(k,event==='keydown')}
@@ -1158,7 +1634,7 @@ function lookUp(id){
 }
 return {lookUp,open(i){enabled=true;go(i)},close(){enabled=false;keys.clear()},go,zoom,step,toggleDoor(){return doorState(!bathClosed)},isB,free,
  dispose(){enabled=false;keys.clear();cancelAnimationFrame(frameId);controller.abort();observer.disconnect();
- scene.traverse(o=>{o.geometry?.dispose();o.material?.map?.dispose();o.material?.dispose()});reflection.dispose();renderer.dispose()}};
+ scene.traverse(o=>{o.geometry?.dispose();o.material?.map?.dispose();o.material?.dispose()});contacts?.dispose();sun.shadow.map?.dispose();reflection.dispose();renderer.dispose()}};
 }
 
 
@@ -1817,13 +2293,44 @@ function makePano(){
  r.setPixelRatio(Math.min(Math.max(window.devicePixelRatio,1.5),2.5));
  const s=new T.Scene(),camera=new T.PerspectiveCamera(66,1,.1,20);
  const sphere=new T.SphereGeometry(8,96,64);sphere.scale(-1,1,1);
- const mat=new T.MeshBasicMaterial({color:0x322d26});
+ // 用球内视线逐像素反算经纬度，消除网格顶点插值在天顶、地面造成的折线。
+ // 经线两边取相邻纹素，跨接缝时修正采样梯度，放大看细节时限制锐化幅度。
+ const modern=r.capabilities.isWebGL2;
+ const panoUniforms={picture:{value:null},texel:{value:new T.Vector2()},strength:{value:0}};
+ const mat=new T.ShaderMaterial({uniforms:panoUniforms,
+  vertexShader:`varying vec3 ray;
+   void main(){ray=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+  fragmentShader:`varying vec3 ray;
+   uniform sampler2D picture;
+   uniform vec2 texel;
+   uniform float strength;
+   void main(){
+    vec3 dir=normalize(ray);
+    vec2 uv=vec2(atan(-dir.z,-dir.x)*.159154943,asin(clamp(dir.y,-1.,1.))*.318309886)+.5;
+    ${modern?`
+    vec2 dx=dFdx(uv),dy=dFdy(uv);
+    dx.x-=floor(dx.x+.5);dy.x-=floor(dy.x+.5);
+    #define SAMPLE(p) textureGrad(picture,p,dx,dy)
+    `:`
+    #define SAMPLE(p) texture2D(picture,p)
+    `}
+    vec3 base=SAMPLE(uv).rgb;
+    vec3 soft=(SAMPLE(uv+texel.xy*vec2(1.,0.)).rgb+SAMPLE(uv-texel.xy*vec2(1.,0.)).rgb
+              +SAMPLE(uv+texel.xy*vec2(0.,1.)).rgb+SAMPLE(uv-texel.xy*vec2(0.,1.)).rgb)*.25;
+    vec3 detail=clamp((base-soft)*strength,vec3(-.032),vec3(.032));
+    gl_FragColor=vec4(base+detail,1.);
+   }`
+ });
+ s.background=new T.Color(0x322d26);
  const shell=new T.Mesh(sphere,mat);shell.rotation.y=-Math.PI/2;s.add(shell);
+ shell.visible=false;
  let yaw=0,pitch=0,active=false,spin=false,lastTime=0,id=0,frame=0,zoom=65,hideTimer,touches=new Map(),prevDist;
  const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
  function draw(){
   if(!active)return;
-  pitch=clamp(pitch,-1.54,1.54);camera.fov=clamp(zoom+(camera.aspect<1?17:0),32,106);camera.rotation.order='YXZ';camera.rotation.set(pitch,-yaw,0);camera.updateProjectionMatrix();r.render(s,camera)
+  pitch=clamp(pitch,-1.54,1.54);camera.fov=clamp(zoom+(camera.aspect<1?17:0),32,106);camera.rotation.order='YXZ';camera.rotation.set(pitch,-yaw,0);camera.updateProjectionMatrix();
+  panoUniforms.strength.value=clamp(1.02-camera.fov*.008,.18,.72);
+  r.render(s,camera)
  }
  function resize(){if(!active||!cv.clientWidth)return;camera.aspect=cv.clientWidth/cv.clientHeight;r.setSize(cv.clientWidth,cv.clientHeight,false);draw()}
  const loading=new T.TextureLoader();
@@ -1850,10 +2357,16 @@ function makePano(){
   [...$('stops').children].forEach((b,i)=>{b.classList.toggle('active',k===+b.dataset.view);if(k===+b.dataset.view)$('stops').scrollLeft=b.offsetLeft-($('stops').clientWidth-b.offsetWidth)/2});
   loading.load(v.src,texture=>{
    if(req!==id||!active){texture.dispose();return}
-   mat.map?.dispose();mat.color.set(0xffffff);mat.map=texture;mat.needsUpdate=true;texture.anisotropy=Math.min(8,r.capabilities.getMaxAnisotropy());resize();
+   panoUniforms.picture.value?.dispose();
+   if(modern)texture.wrapS=T.RepeatWrapping;
+   else {texture.generateMipmaps=false;texture.minFilter=T.LinearFilter}
+   texture.anisotropy=Math.min(4,r.capabilities.getMaxAnisotropy());
+   panoUniforms.picture.value=texture;
+   panoUniforms.texel.value.set(1/texture.image.width,1/texture.image.height);
+   shell.visible=true;resize();
    $('hint').textContent=texture.image.width+' × '+texture.image.height+'  ·  拖动环视，双指或滚轮缩放';
    hideTimer=setTimeout(()=>$('hint').hidden=true,4200)
-  },undefined,()=>{$('hint').textContent='全景未能打开，请切换视点重试。'})
+  },undefined,()=>{if(req===id&&active)$('hint').textContent='全景未能打开，请切换视点重试。'})
  }
  function scale(z){zoom=clamp(zoom*z,31,94);draw()}
  const dist=()=>{let [a,b]=[...touches.values()];return Math.max(2,Math.hypot(a[0]-b[0],a[1]-b[1]))};
