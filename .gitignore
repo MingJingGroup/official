@@ -69,3 +69,8 @@
 !/journey/surfaces/*.jpg
 !/journey/surfaces/*.hdr
 !/journey/surfaces/SOURCES.md
+!/journey/atrium-mesh.js
+!/journey/atrium.js
+!/journey/flora.js
+!/journey/cast/tailored.js
+!/journey/flora-mesh.js

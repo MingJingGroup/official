@@ -88,8 +88,12 @@ window.createSurfaces=function(renderer,invalidate){
       const v='varying vec3 mjPoint; varying vec3 mjAxis;\n';
       shader.vertexShader=v+shader.vertexShader.replace('#include <project_vertex>',`
         #include <project_vertex>
-        mjPoint=(modelMatrix*vec4(transformed,1.)).xyz;
-        mjAxis=abs(mat3(modelMatrix)*objectNormal);`);
+        mat4 mjFrame=modelMatrix;
+        #ifdef USE_INSTANCING
+          mjFrame=mjFrame*instanceMatrix;
+        #endif
+        mjPoint=(mjFrame*vec4(transformed,1.)).xyz;
+        mjAxis=abs(normalize(mat3(mjFrame)*objectNormal));`);
       shader.fragmentShader=v+shader.fragmentShader;
       if(kind){
         Object.assign(shader.uniforms,maps);

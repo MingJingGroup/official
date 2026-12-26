@@ -81,6 +81,12 @@ window.makeStage = function makeStage(renderer, screen) {
   });
   const wood=mat(0xffffff,{map:grain,roughness:.67});
   function plant(parent,x,y,z,h=1.2){
+    if(window.MJFlora){
+      const g=group(parent,x,y,z);
+      window.MJFlora.pot(g,0,0,0,h);
+      shadow(g,0,0,0,.43*h,.414*h,.52);
+      return g;
+    }
     const g=group(parent,x,y,z);g.scale.setScalar(h);
     const key='ficus',tau=2*Math.PI;
     // 同一布景共用三种叶色、砂陶、土和树皮的图集，可随父组继续合批。

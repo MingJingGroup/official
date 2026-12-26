@@ -251,6 +251,7 @@
     if(yaw||pitch){
       stage.camera.rotateY(yaw);stage.camera.rotateX(pitch);
     }
+    if(stage.scene.userData.breeze)stage.scene.userData.breeze.value=quiet.matches?0:elapsed;
     stage.updateActors?.(quiet.matches?4.2:elapsed);
     optics.render(stage);
     anchor();
@@ -270,7 +271,7 @@
     motion=null;point.hidden=true;clearTimeout(finishTimer);
     if(same||quiet.matches){
       if(!same){try{set(to)}catch(err){failure(err);return}}
-      const duration=quiet.matches?0:to===last?1900:to<=2?1570:to===17||to===18?420:to===19||to===20?1720:1260;
+      const duration=quiet.matches?0:to===last?1900:to<=2?2050:to===17||to===18?420:to===19||to===20?1720:1260;
       if(duration){
         motion={start:performance.now(),duration,from:local,to:scenes[to][2]};
         if(to===17||to===18)$('cut').animate([{opacity:0},{opacity:.86,offset:.48},{opacity:0}],{duration});

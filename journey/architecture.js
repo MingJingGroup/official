@@ -12,9 +12,18 @@
     if(aspect>=.46)return fov;
     return 2*Math.atan(.46/aspect*Math.tan(fov*PI/360))*180/PI;
   }
-  function track(K,p,frames) {
-    const i = Math.min(frames.length-2,Math.max(0,Math.floor(p)));
-    const v = frames[i].map((x,k)=>x+(frames[i+1][k]-x)*ease(p-i));
+  function track(K,p,frames,continuous=false) {
+    const i = Math.min(frames.length-2,Math.max(0,Math.floor(p))), t=clamp(p-i);
+    // 外景路线在肩旁与门口各过一次中间机位。匹配两段速度，只在停留镜头减速。
+    const v = frames[i].map((x,k)=>{
+      const end=frames[i+1][k];
+      let value=x+(end-x)*ease(t);
+      if(continuous){
+        if(i%2===1)value+=(end-frames[i-1][k])*.5*t*(1-t)*(1-t);
+        else value-=(frames[i+2][k]-x)*.5*t*t*(1-t);
+      }
+      return value;
+    });
     K.view(v.slice(0,3),v.slice(3,6),fitAngle(v[6],K.camera.aspect));
   }
   function canvas(w,h,paint) {
@@ -121,7 +130,7 @@
     const environment=`
       uniform sampler2D sky;
       vec3 surroundings(vec3 v){
-        vec2 uv=vec2(fract(.42+atan(v.x,v.z)*.248),.455+asin(clamp(v.y,-1.,1.))*.417);
+        vec2 uv=vec2(.50+.49*sin(atan(v.x,v.z)*1.60),.424+asin(clamp(v.y,-1.,1.))*.305);
         return texture2D(sky,uv).rgb;
       }`;
     if(panorama){
@@ -132,14 +141,18 @@
         fragmentShader:`uniform sampler2D sky;varying vec3 ray;
           void main(){
             vec3 v=normalize(ray);
-            vec2 uv=vec2(.48+atan(v.x,-v.z)*.168,.436+asin(v.y)/3.14159);
-            gl_FragColor=vec4(texture2D(sky,uv).rgb,1.);
+            vec2 uv=vec2(.46+atan(v.x,-v.z)*.156,.514+.296*asin(clamp(v.y,-1.,1.)));
+            vec3 horizon=texture2D(sky,uv).rgb;
+            float glow=max(0.,dot(v,normalize(vec3(.81,.73,-1.))));
+            vec3 skyColor=mix(horizon*vec3(.9,.95,.97),vec3(.98,.83,.64),.36*pow(glow,4.));
+            skyColor+=vec3(1.,.79,.43)*(.35*pow(glow,17.)+1.25*pow(glow,230.)+4.*pow(glow,4200.));
+            gl_FragColor=vec4(skyColor,1.);
           }`
       }));
       dome.renderOrder=-50;
     }else K.sky();
     const glass=new T.ShaderMaterial({
-      uniforms:{sky:{value:sky}},transparent:true,depthWrite:false,
+      uniforms:{sky:{value:sky},trees:{value:null}},transparent:true,depthWrite:false,
       vertexShader:`varying vec3 normalWorld, pos; varying vec2 coord;
         void main(){
           normalWorld=normalize(mat3(modelMatrix)*normal);
@@ -147,13 +160,24 @@
           pos=p.xyz; coord=uv; gl_Position=projectionMatrix*viewMatrix*p;
         }`,
       fragmentShader:environment+`varying vec3 normalWorld,pos; varying vec2 coord;
+        uniform sampler2D trees;
+        vec4 treeLine(vec3 pos,vec3 dir){
+          // 在门前绿带截取反射光线，镜头移动时各层玻璃有独立的位移。
+          vec2 hit=pos.xy+dir.xy*(14.5-pos.z)/max(.15,dir.z);
+          vec2 uv=vec2(.5-hit.x/68.,hit.y/22.);
+          vec4 t=texture2D(trees,uv);
+          return t*smoothstep(0.,.08,min(uv.x,1.-uv.x))*
+            smoothstep(0.,.032,min(uv.y,1.-uv.y))*smoothstep(.12,.4,dir.z);
+        }
         void main(){
           vec3 dir=normalize(pos-cameraPosition);
           #ifdef PORTAL
-          vec3 reflected=surroundings(reflect(dir,normalize(normalWorld)));
-          gl_FragColor=vec4(reflected*vec3(.8,.94,.97),.21+.21*abs(dir.x));
+          vec3 v=reflect(dir,normalize(normalWorld));
+          vec4 t=treeLine(pos,v);
+          vec3 reflected=mix(surroundings(v),t.rgb,.86*t.a);
+          gl_FragColor=vec4(reflected*vec3(.85,.90,.86),.17+.25*abs(dir.x));
           #else
-          float floorID=floor(pos.y/4.1);
+          float floorID=max(0.,floor((pos.y-5.87)/3.84)+1.);
           float id=floor(coord.x)+floorID*81.;
           vec2 st=fract(coord);
           float edge=min(st.x,1.-st.x), seal=min(edge,min(st.y,1.-st.y)*2.);
@@ -161,14 +185,18 @@
           vec2 bow=(st-.5)*(.012+.008*cos(id*17.))*(.65+st.y*(1.-st.y));
           vec3 n=normalize(normalWorld + vec3(bow+.006*vec2(sin(id*1.9),cos(id*7.6)),0.));
           vec3 v=reflect(dir,n);
-          vec3 col=surroundings(v)*vec3(.61,.81,.92);
+          vec4 crown=treeLine(pos,v);
+          vec3 skyTint=surroundings(v)*vec3(.55,.70,.73);
+          vec3 col=mix(skyTint,crown.rgb*vec3(1.2,1.1,.94),crown.a*.79);
+          float warmth=max(0.,dot(v,normalize(vec3(.72,.32,.64))));
+          col+=vec3(1.,.76,.42)*pow(warmth,5.)*.32;
           float f=pow(1.-abs(dot(dir,n)),3.);
           float coating=sin(id*2.31)*.042+.036*cos(id*7.36);
-          float strength=.52+.4*f+coating+.081*step(1.,floorID);
-          float shade=.6+.4*smoothstep(0.,.23,1.-st.y);
+          float strength=.41+.36*f+coating+.146*step(1.,floorID)+crown.a*.128;
+          float shade=.47+.53*smoothstep(0.,.34,1.-st.y);
           shade*=.76+.24*smoothstep(0.,.105,st.y);
           col*=shade*(.79+.21*smoothstep(0.,.055,edge));
-          float sun=max(0.,dot(v,normalize(vec3(-.58,.51,.64))));
+          float sun=max(0.,dot(v,normalize(vec3(.76,.37,.65))));
           col+=vec3(1.,.81,.53)*(.49*pow(sun,40.)+.81*pow(sun,400.));
           float pane=smoothstep(.008,.019,seal);
           gl_FragColor=vec4(mix(vec3(.045,.079,.085),col,pane),mix(.94,strength,pane));
@@ -202,8 +230,9 @@
     map.wrapS=map.wrapT=T.RepeatWrapping;
     return map;
   }
-  // 叶簇共享一张透空叶片贴图，高度、受光方向、冠层深度共同决定叶色。
+  // 优先使用 Blender 立体树，数据不可用时用裁剪叶簇维持室外景观。
   function orchard(K,base) {
+    if(window.MJFlora)return window.MJFlora.orchard(K,base);
     const rnd=random(932);
     const leaf=canvas(256,256,c=>{
       for(let i=0;i<22;i++){
@@ -261,6 +290,7 @@
   }
   // 同一花池的成簇麦冬、细叶芒和花穗合成一批，不用球体替代灌木。
   function borderPlanting(parent,x,z,r,seed) {
+    if(window.MJFlora)return window.MJFlora.border(parent,x,z,r,seed);
     const rnd=random(seed),pos=[],colors=[],idx=[];
     for(let i=0;i<(Math.abs(x)>12?65:170);i++){
       const a=i*2.39996,rad=Math.sqrt(rnd())*r*.86;
@@ -287,6 +317,19 @@
     geo.setIndex(idx);
     mesh(parent,geo,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide}),x,.44,z);
   }
+  // 从站内标志的两段屋脊起线，嵌入墙面的铜字和内侧灯槽分层。
+  function marque(K,host,alloy,glow) {
+    const path=[[3,43],[3,23],[20,6],[37,23],[37,43],[3,43],[16,43],[16,23],[33,6],[50,23],[50,43],[37,43]];
+    for(const [m,z,r] of [[glow,-12.484,.019],[alloy,-12.45,.013]]){
+      const pos=([x,y])=>[(x-26.5)*.015,3.007+(24.5-y)*.015,z];
+      for(let i=1;i<path.length;i++){
+        if(i===6)continue;
+        line(K,host,m,pos(path[i-1]),pos(path[i]),r);
+      }
+      line(K,host,m,pos([26.5,43]),pos([26.5,28]),r);
+      K.sphere(host,m,...pos([45,8]),.052,.052,r);
+    }
+  }
   function arrival(K) {
     const {scene,group,mat,box,cyl,label,plant,shadow,wood}=K;
     const g=group(scene), lobby=group(scene);
@@ -299,25 +342,26 @@
     const lamp=light(0xffefc1), glass=facadeGlass(K);
     const soffit=mat(0x997757,{side:T.DoubleSide}), ceiling=mat(0x544d45,{side:T.DoubleSide});
     const shape=(m,da,ya,db,yb)=>ribbon(g,m,-PI/2,PI/2,da,ya,db,yb);
-    K.sun.position.set(-23,23,19);
-    K.sun.target.position.set(0,0,7);
+    K.sun.position.set(24,12,7);
+    K.sun.color.setHex(0xffdb9a);
+    K.sun.target.position.set(0,0,13);
     scene.add(K.sun.target);
     K.hemi.color.setHex(0xdaebff);
-    K.hemi.intensity=.6;
+    K.hemi.intensity=.62;
     veneer(wood);wood.color.setHex(0xb99e8b);
     paving.repeat.set(15,12);
     const floor=mesh(g,new T.PlaneGeometry(96,76.8),mat(0xe1ded6,{map:paving,roughness:.38}));
     floor.rotation.x=-PI/2;
     floor.receiveShadow=true;
     floor.material.userData.scan='slab';
-    K.reflector={mesh:floor,height:0,strength:.32};
+    K.reflector={mesh:floor,height:0,strength:.46};
     const jamb=mat(0x273136,{roughness:.35,metalness:.32});
     const shades=[mat(0xc4bba9),mat(0x776960),mat(0x536063)];
     for(let i=0;i<6;i++){
-      const lo=i*4.1,hi=lo+4.1;
-      const lip=i===0?1.09:1.1+.34*cos(i*1.15);
+      const hi=5.87+i*3.84,lo=i?hi-3.84:0;
+      const lip=i===0?1.47:1.55+.25*cos(i*1.15);
       // Continuous eaves, shadow joints, slim aluminium caps and recessed light.
-      shape(ceiling,-11,hi-.38,0,hi-.38);
+      if(i)shape(ceiling,-11,hi-.38,0,hi-.38);
       shape(soffit,0,hi-.38,lip,hi-.38);
       for(let j=1;j<8;j++)shape(bronze,j*lip/8,hi-.394,j*lip/8+.017,hi-.394);
       shape(lamp,.065,hi-.392,.112,hi-.392);
@@ -331,16 +375,16 @@
       // 实体立梃、窗台压板和细金属盖板。竖缝与玻璃 UV 保持同一间距。
       const base=i?lo+.15:0;
       for(let j=-28;j<=28;j++){
-        if(!i&&Math.abs(j)<2)continue;
+        if(!i&&Math.abs(j)<3)continue;
         const a=j/18,x=31*sin(a),z=17*cos(a)-17,b=Math.atan2(17*sin(a),31*cos(a));
         box(g,jamb,x,(base+hi-.38)/2,z-.044,.074,hi-.38-base,.178).rotation.y=b;
         box(g,edge,x+.05*sin(b),(base+hi-.38)/2,z+.05*cos(b),.032,hi-.38-base,.018).rotation.y=b;
       }
       if(i===0){
-        for(const [a,b] of [[-PI/2,-.102],[.102,PI/2]]) {
+        for(const [a,b] of [[-PI/2,-.1667],[.1667,PI/2]]) {
           ribbon(g,glass,a,b,0,.12,0,hi-.39);
           ribbon(g,bronze,a,b,.08,0,.08,.15);
-          ribbon(g,edge,a,b,.054,3.17,.054,3.224);
+          ribbon(g,edge,a,b,.054,4.13,.054,4.172);
         }
       } else {
         shape(glass,0,lo+.16,0,hi-.39);
@@ -353,17 +397,30 @@
       }
       for(let j=-20;j<=20;j++){
         const a=j*.074;
-        if(!i && Math.abs(j)<2)continue;
+        if(!i)continue;
         const x=28*sin(a),z=14*cos(a)-17;
-        if(j%3===0)cyl(g,stone,x,lo+2.05,z,.225,.225,4.1,16);
-        if(i&&j%5===1)box(g,wood,x,lo+1.95,z,2,3.7,.15).rotation.y=a;
-        if(j%3!==0)box(g,lamp,x,hi-.57,z+.75,.069,.041,2.23).rotation.y=a;
-        if(i&&rnd()<.27){
+        if(j%3===0)cyl(g,stone,x,lo+1.92,z,.19,.19,3.84,24);
+        if(j%5===1)box(g,wood,x,lo+1.95,z,2,3.7,.15).rotation.y=a;
+        if(j%3!==0)box(g,lamp,x,hi-.57,z+.75,.051,.03,2.23).rotation.y=a;
+        // 遮阳百叶、靠窗栏板和分散在幕墙后的壁洗灯。透过玻璃可见不同房间的纵深。
+        if(Math.abs(j+i)%5<2){
+          for(let q=-3;q<=3;q++){
+            const b=a+q*.0103;
+            box(g,bronze,26.2*sin(b),lo+1.89,12.2*cos(b)-17,.127,3.48,.23).rotation.y=a+.48;
+          }
+        }
+        if(rnd()>.36){
+          const b=a+.028;
+          box(g,wood,25.6*sin(a),lo+1.83,11.6*cos(a)-17,1.86,3.32,.12).rotation.y=a;
+          box(g,lamp,25.9*sin(b),lo+2,11.9*cos(b)-17,.044,2.66,.065).rotation.y=a;
+        }
+        if(j%4===0)box(g,lamp,x,lo+1.71,z+.48,.36,.18,.22);
+        if(rnd()<.17){
           const h=.66+rnd()*1.62;
           box(g,shades[i%3],x,hi-.42-h/2,z+1.55,1.83,h,.04).rotation.y=a;
           box(g,bronze,x,hi-.42-h,z+1.55,1.84,.026,.053).rotation.y=a;
         }
-        if(i&&Math.abs(j%4)===2) {
+        if(Math.abs(j%4)===2) {
           box(g,stone,x,lo+.82,z+1.25,1.94,.11,.82);
           box(g,dark,x,lo+1.14,z+1.25,.68,.38,.1);
         }
@@ -374,39 +431,42 @@
       defines:{PORTAL:1},uniforms:glass.uniforms,transparent:true,depthWrite:false,
       vertexShader:glass.vertexShader,fragmentShader:glass.fragmentShader
     });
-    box(g,bronze,0,3.64,1.26,8.4,.89,2.99,.055);
-    box(g,wood,0,3.19,1.18,8.21,.045,2.94);
-    box(g,jamb,0,3.66,2.756,8.28,.738,.024,.01);
-    for(const y of [3.256,4.011])box(g,brass,0,y,2.766,8.26,.019,.029);
-    for(let i=0;i<41;i++)box(g,bronze,(i-20)*.195,3.161,1.25,.018,.013,2.78);
+    const lit=new T.MeshBasicMaterial({color:new T.Color(1.33,1.06,.73)});
+    const rib=mat(0xb08658,{roughness:.32,metalness:.41});
+    stone.userData.scan='lime'; ivory.userData.scan='lime';
+    window.installAtrium(K,lobby,{bronze,brass,rib,wood,lit,stone,pearl:ivory,dark:jamb});
     for(const s of [-1,1]) {
-      box(g,bronze,s*3.23,1.64,.07,.26,3.3,.74);
-      box(g,brass,s*3.23,1.64,.446,.058,3.3,.014);
-      box(g,lamp,s*3.33,3.14,1.33,.075,.028,2.3);
-      box(g,door,s*2.38,1.61,0,1.53,3.22,.045);
+      box(g,bronze,5.13*s,2.725,-.17,.135,5.45,.35);
+      box(g,brass,5.13*s,2.725,.015,.038,5.45,.022);
+      box(g,jamb,s*2.95,2.1,0,.092,4.23,.2);
+      box(g,door,s*4.04,2.105,-.075,2.17,4.21,.043);
+      box(g,door,s*2.247,2.105,0,1.39,4.21,.043);
+      box(g,bronze,s*1.568,2.1,0,.047,4.2,.1);
+      box(g,bronze,s*2.26,.048,0,1.4,.096,.06);
+      box(g,brass,s*2.26,1.062,.049,1.4,.02,.017);
+      // 紧靠门洞的蜂窝金属回风口及嵌灯槽。
+      for(let i=0;i<15;i++)box(g,bronze,s*(4.75+.014*i),2.1,.049,.009,4.2,.095);
     }
-    label(scene,'明 境   M I N G J I N G',0,3.64,2.77,5.2,.69,'#fff9e7');
+    box(g,door,0,3.91,.11,3.12,.64,.04);
+    box(g,bronze,0,3.544,.14,3.18,.093,.18);
+    box(g,dark,0,4.248,0,10.28,.09,.24);
+    box(g,door,0,5.2,-.06,10.28,.52,.04);
+    label(scene,'明 境   M I N G J I N G',0,4.745,3.95,4.82,.50,'#fff4c4');
     const doors=[-1,1].map(s=>{
       const d=group(scene);
-      box(d,door,0,1.59,.12,1.57,3.18,.042);
-      box(d,bronze,-s*.77,1.59,.14,.04,3.18,.053);
-      for(const y of [.048,3.11])box(d,jamb,0,y,.14,1.57,.089,.078);
-      for(const y of [1.04,1.68])box(d,bronze,-s*.58,y,.19,.044,.044,.14);
-      cyl(d,brass,-s*.58,1.36,.253,.021,.021,.82);
-      box(d,ivory,0,1.04,.16,1.52,.026,.018);
+      box(d,door,0,1.752,.12,1.57,3.504,.042);
+      box(d,bronze,-s*.77,1.76,.14,.04,3.5,.053);
+      for(const y of [.048,3.458])box(d,jamb,0,y,.14,1.57,.089,.078);
+      for(const y of [.81,1.89])box(d,bronze,-s*.58,y,.19,.044,.044,.14);
+      cyl(d,brass,-s*.58,1.36,.253,.021,.021,1.36);
+      box(d,ivory,0,1.062,.16,1.52,.02,.018);
       return d;
     });
-    const tree=orchard(K,g);
+    const grove=group(scene);
+    const tree=orchard(K,grove);
     for(const s of [-1,1]){
-      for(const z of [-4,-10,-16]){
-        cyl(lobby,ivory,4.1*s,1.96,z,.31,.31,3.92,48);
-        cyl(lobby,bronze,4.1*s,.078,z,.315,.315,.156,48);
-        ring(lobby,brass,4.1*s,.16,z,.312,.009);
-        shadow(scene,4.1*s,.009,z,2,2);
-        ring(lobby,lamp,4.1*s,3.62,z,.45,.05);
-      }
-      for(let k=0;k<14;k++)box(lobby,wood,s*8,1.92,-3-k*.79,.27,3.84,.25);
-      box(lobby,lamp,s*2.12,3.67,-8.6,.06,.05,15.5);
+      for(let k=0;k<14;k++)box(lobby,wood,s*10,2.72,-3-k*.79,.27,5.44,.25);
+      box(lobby,lit,s*3.79,5.44,-8.6,.042,.04,15.5);
       cyl(lobby,stone,s*3.16,.266,-9.1,.344,.264,.532,36);
       cyl(lobby,0x463831,s*3.16,.532,-9.1,.327,.327,.016,36);
       ring(lobby,brass,s*3.16,.532,-9.1,.338,.014);
@@ -418,47 +478,53 @@
         box(lobby,ivory,5.8*s,.92,z-.45,2.04,.6,.36,.16);
       }
     }
-    box(lobby,mat(0xe7dfd4),0,3.91,-11,34,.4,22);
+    box(lobby,mat(0xe7dfd4),0,5.69,-11,54,.4,22);
+    for(let j=-28;j<=28;j++){
+      box(lobby,wood,j*.37,5.451,-5.52,.348,.071,10.97);
+    }
     for(const x of [-3.54,-2.94,2.94,3.54]){
       for(const z of [-6,-8.52,-11.02]){
-        cyl(lobby,bronze,x,3.688,z,.072,.072,.038);
-        cyl(lobby,lamp,x,3.664,z,.059,.059,.014);
+        cyl(lobby,bronze,x,5.37,z,.069,.09,.09);
+        cyl(lobby,lit,x,5.319,z,.059,.059,.014);
       }
     }
-    box(lobby,bronze,0,2,-13,22,4,.4);
-    for(const s of [-1,1]) {
-      for(let i=0;i<31;i++)box(lobby,wood,s*(4.39+i*.21),2,-12.71,.142,4,.18);
-      box(lobby,lamp,s*4.248,2,-12.63,.057,3.81,.08);
+    box(lobby,bronze,0,2.75,-13,26,5.5,.4);
+    box(lobby,ivory,0,2.75,-12.7,7.47,5.48,.35);
+    for(let i=-3;i<=3;i++)box(lobby,stone,i*1.06,2.7,-12.52,.009,5.4,.007);
+    for(const s of [-1,1]){
+      box(lobby,lit,s*3.69,2.75,-12.49,.023,5.36,.065);
+      box(lobby,ivory,s*3.625,2.75,-12.49,.091,5.4,.079);
     }
-    box(lobby,ivory,0,2,-12.7,8.42,3.78,.35);
-    for(const x of [-3.15,-2.1,-1.05,0,1.05,2.1,3.15])box(lobby,stone,x,1.9,-12.52,.01,3.54,.007);
-    box(lobby,bronze,0,.085,-12.48,8.42,.17,.064);
-    label(scene,'明 境  ·  M I N G J I N G',0,2.22,-12.48,4.36,.55,'#59422b');
-    box(lobby,bronze,0,.087,-10,4.12,.174,1.1,.042);
-    box(lobby,bronze,0,.568,-10,4.33,.834,1.24,.114);
-    for(let j=-35;j<=35;j++)box(lobby,wood,j*.058,.576,-9.373,.045,.716,.051);
-    for(const y of [.205,.945])box(lobby,brass,0,y,-9.363,4.12,.024,.024);
-    box(lobby,ivory,0,1.008,-10,4.4,.084,1.33,.038);
-    box(lobby,lamp,0,.17,-9.416,4.04,.025,.04);
-    box(lobby,bronze,.89,1.27,-10.03,.72,.41,.042,.019);
-    box(lobby,bronze,.89,1.121,-10.03,.048,.16,.08);
+    box(lobby,bronze,0,.085,-12.48,7.47,.17,.064);
+    marque(K,lobby,bronze,lit);
+    label(scene,'明 境    M I N G J I N G',0,2.222,-12.47,4.25,.56,'#553516');
+    box(lobby,jamb,.89,1.33,-10.03,.72,.41,.045,.019);
+    box(lobby,bronze,.89,1.33,-10,.709,.398,.033,.016);
+    box(lobby,brass,.89,1.31,-9.98,.079,.015,.007);
+    box(lobby,bronze,.89,1.07,-10,.294,.013,.213,.006);
+    box(lobby,bronze,.89,1.15,-9.98,.048,.18,.052);
     plant(scene,-1.52,1.05,-10.12,.62);
     box(lobby,stone,-.72,1.078,-9.98,.46,.054,.312);
     box(lobby,ivory,-.72,1.12,-9.98,.456,.044,.308).rotation.y=.12;
-    for(const [r,h] of [[1.72,3.07],[1.16,2.85],[.72,2.67]]){
-      ring(lobby,brass,0,h+.028,-6,r,.041);
-      ring(lobby,lamp,0,h-.017,-6,r,.027);
-      for(const a of [.36,2.455,4.55])line(K,lobby,bronze,[r*sin(a),h,-6+r*cos(a)],[r*sin(a),3.75,-6+r*cos(a)],.004);
+    fill(K,0,3.4,-7.8,0xffdfab,.89,7.4);
+    for(const x of [-2.53,2.53])fill(K,x,3.18,-11.33,0xffd697,.88,5.3);
+    shadow(scene,0,.015,-9.9,6.7,2.81,.54);
+    shadow(scene,0,.014,-11.96,19,3.86,.34);
+    for(const sign of [-1,1]){
+      for(const z of [-7.76,-2.23])shadow(scene,sign*4.61,.009,z,2.12,2.12,.55);
+      const seating=group(lobby,sign*5.79,0,-7);
+      cyl(seating,bronze,0,.383,0,.34,.23,.71,40);
+      cyl(seating,wood,0,.752,0,.498,.484,.052,56);
+      plant(seating,.12,.782,0,.44);
+      shadow(scene,sign*5.79,.018,-7,1.98,2.11,.51);
     }
-    fill(K,0,2.54,-8.3,0xffecd3,.51,6.8);
-    for(const x of [-2.77,2.77])fill(K,x,3.24,-11.37,0xffdca4,.85,4.52);
-    shadow(scene,0,.015,-9.9,6.3,2.6,.41);
     shadow(scene,0,.009,1.04,15,8,.44);
-    tree(-6.4,0,17.98,7.84,.81);
+    tree(-10.4,0,21.8,12.4,1.08);
+    tree(11.15,0,21.5,13.7,1.13);
     for(const s of [-1,1]){
-      box(g,jamb,3.84*s,.012,11,.058,.022,22);
-      box(g,brass,3.76*s,.014,11,.016,.024,22);
-      for(const [x,z,h,r] of [[8.65,10.1,8.05,3.54],[7.01,3.65,5.24,2.48],[17,-1.7,9,3.9],[13.9,6.62,6.3,2.65],[23,4.21,9,4.12]]){
+      box(g,jamb,3.84*s,.012,18,.058,.022,36);
+      box(g,brass,3.76*s,.014,18,.016,.024,36);
+      for(const [x,z,h,r] of [[9.84,16.11,6.95,3.02],[10.43,10.1,7.36,3.54],[8.34,3.65,5.24,2.48],[17,-1.7,9,3.9],[13.9,6.62,6.3,2.65],[23,4.21,9,4.12]]){
         cyl(g,bronze,s*x,.043,z,r*.97,r*.97,.086,64);
         cyl(g,stone,s*x,.239,z,r,r,.31,64);
         cyl(g,ivory,s*x,.412,z,r+.034,r+.034,.073,64);
@@ -477,18 +543,47 @@
         shadow(scene,s*4.36,.017,z,.63,.5);
       }
     }
-    const founder=K.person(scene,-.66,0,18.48,{yaw:PI-.05,height:1.8,style:0,shirt:0x233143,pants:0x232931,pose:'walk'});
-    K.merge(g); K.merge(lobby);
-    // 静态树冠经 alpha 裁剪后按实际光向投到入口，场景存续期间只更新一次。
+    // 阳光透过树枝的高亮由深度测试遮挡，镜头走进门厅时光斑自然退出画面。
+    const sunlight=canvas(256,256,c=>{
+      const gradient=c.createRadialGradient(128,128,0,128,128,127);
+      for(const [r,a] of [[0,1],[.045,.98],[.083,.52],[.18,.23],[.48,.071],[1,0]])
+        gradient.addColorStop(r,'rgba(255,200,110,'+a+')');
+      c.fillStyle=gradient;c.fillRect(0,0,256,256);
+    });
+    const gleam=new T.Sprite(new T.SpriteMaterial({map:sunlight,color:new T.Color(1.69,1.24,.89),
+      transparent:true,blending:T.AdditiveBlending,depthWrite:false}));
+    gleam.position.set(13.04,12.03,12.43);
+    gleam.scale.setScalar(8.75);scene.add(gleam);
+    const founder=K.person(scene,-.49,0,28.55,{yaw:PI-.05,height:1.8,style:0,shirt:0x233143,pants:0x232931,pose:'walk'});
+    K.merge(g); K.merge(lobby); K.merge(grove);
+    // 一次性采集立面外的真实树阵。树木单独使用一个图层，避免拍到幕墙自身。
+    const width=K.camera.aspect<.9?1024:2048;
+    const target=new T.WebGLRenderTarget(width,Math.round(width*22/68));
+    const capture=new T.OrthographicCamera(-34,34,22,0,.1,36);
+    capture.position.set(0,0,1.02);capture.lookAt(0,0,10);capture.layers.set(2);
+    grove.traverse(o=>o.layers.enable(2));
+    for(const l of [K.hemi,K.sun])l.layers.enable(2);
+    const renderer=K.renderer,prior=renderer.getRenderTarget(),alpha=renderer.getClearAlpha();
+    try{
+      renderer.setClearAlpha(0);
+      renderer.setRenderTarget(target);
+      renderer.render(scene,capture);
+    }finally{
+      renderer.setRenderTarget(prior);
+      renderer.setClearAlpha(alpha);
+    }
+    glass.uniforms.trees.value=target.texture;
+    glass.addEventListener('dispose',()=>target.dispose());
+    // 立体枝叶按实际光向投到入口，场景存续期间只更新一次。
     K.renderer.shadowMap.enabled=true;
     K.sun.castShadow=true;
     const shade=K.sun.shadow;
     shade.mapSize.setScalar(K.camera.aspect<.9?1024:2048);
-    Object.assign(shade.camera,{left:-16,right:16,top:15,bottom:-15,near:1,far:63});
+    Object.assign(shade.camera,{left:-18,right:18,top:16,bottom:-16,near:1,far:63});
     shade.camera.updateProjectionMatrix();
     shade.autoUpdate=false;shade.needsUpdate=true;shade.normalBias=.014;shade.bias=-.00011;
     floor.geometry.addEventListener('dispose',()=>shade.dispose());
-    for(const part of [g,lobby])part.traverse(o=>{
+    for(const part of [g,lobby,grove])part.traverse(o=>{
       if(!o.material?.isMeshStandardMaterial||o.material.transparent||o===floor)return;
       o.castShadow=true;
       o.receiveShadow=true;
@@ -497,20 +592,23 @@
       const narrow=clamp((1.3-aspect)/.86);
       const opening=ease((p-1.25)/.46);
       doors.forEach((d,i)=>d.position.x=(i?1:-1)*(.792+opening*1.61));
-      // 视线从左肩旁掠过，人物始终在镜头横向安全距离之外。
-      const walk=ease(p*2);
-      founder.position.set(-.79+.345*narrow-.12*walk,0,18.36-1.29*walk);
-      founder.visible=p<.48;
+      // 视线从右肩旁掠过，人物始终在镜头横向安全距离之外。
+      const walk=ease(p*1.85);
+      founder.position.set(-.49+.12*narrow-.79*walk,0,28.55-.43*narrow-1.15*walk);
+      founder.visible=p<.39;
+      gleam.material.opacity=(1-ease(p*1.75))*(.84+.02*sin(t*.9));
       founder.userData.walk?.(walk*PI*2+.32,1);
-      lobby.visible=true;
-      K.sun.intensity=.84-.47*opening;
+      K.sun.intensity=1.68-1.29*opening;
       track(K,p*2,[
-        [0,1.39,20.13,0,8.35,0,69+narrow*8],
-        [-.08,1.63,16.1,0,9.08,0,70+narrow*8],
-        [0,1.69,9.6+narrow*1.4,0,8.94-narrow*1.21,0,78+narrow*7],
-        [0,1.59,5.7,0,2.38,0,60+narrow*18],
-        [0,1.59,-2.81+narrow*1.13,0,1.78,-10,61+narrow*15]
-      ]);
+        [0,1.26+.29*narrow,30.68,0,6.35,0,52+narrow*14],
+        [-.04,1.68,23.85,0,8.14,0,59+narrow*14],
+        [0,1.64,11.7+narrow*2.1,0,10.79-narrow*1.31,0,75+narrow*10],
+        [0,1.63,6.25,0,2.92,0,60+narrow*18],
+        [0,1.56,-1.17+narrow*.92,0,2.56,-10,58+narrow*19]
+      ],true);
+      // 建筑移轴，用更宽的垂直取景容纳挑檐，保留前景透视。
+      K.camera.projectionMatrix.elements[9]=(.335-.12*narrow)*(1-ease(p));
+      K.camera.projectionMatrixInverse.copy(K.camera.projectionMatrix).invert();
     };
   }
   function picture(g,map,x,y,z,w,h) {
@@ -599,21 +697,64 @@
       for(let j=0;j<5;j++)box(b,metal,.582,.561,-.191+j*.095,.005,.19,.005);
       box(b,metal,.582,.657,-.001,.006,.006,.39);
     }
-    // 细铜丝分枝和不规则树冠，固定种子使不同机位的轮廓保持一致。
+    // 微缩景观与门外是同一种榉树。庭院里保留排水边、种植池和玻璃栏板。
     const rnd=random(181);
-    const leaves=[0x596039,0x7e8046,0x98965e,0xb0a36d].map(v=>mat(v));
-    for(const side of [-1,1]){
-      const X=side*.668,Z=side>0?.137:.28;
-      line(K,b,wood,[X,.072,Z],[X+.017,.298,Z-.014],.011,.004);
-      const count=detailed?19:6;
-      for(let i=0;i<count;i++){
-        const a=i*2.4,r=.113*Math.sqrt(i/count),dx=X+r*cos(a),dz=Z+r*sin(a);
-        const dy=.45+.06*rnd()-r*1.54;
-        line(K,b,wood,[X+.01,.177+.067*rnd(),Z],[dx,dy,dz],.004,.001);
-        const leaf=mesh(b,new T.IcosahedronGeometry(.041+.031*rnd(),1),leaves[i%4],dx,dy,dz);
-        leaf.scale.set(1.18,.66,.95);leaf.rotation.y=a;
+    if(detailed){
+      const gravel=mat(0x8e8977);
+      for(let side of [-1,1]){
+        const x=.675*side;
+        box(b,gravel,x,.077,-.046,.172,.008,.618);
+        box(b,metal,x+.088*side,.086,-.046,.004,.027,.62);
+        box(b,metal,x,.086,-.353,.176,.027,.005);
+        for(let i=0;i<9;i++){
+          box(b,card,x,.087,.22-i*.063,.137,.011,.052);
+        }
+      }
+      box(b,metal,0,.798,-.282,.882,.019,.008);
+      box(b,metal,0,.798,.223,.882,.019,.008);
+      for(let side of [-1,1]){
+        box(b,metal,side*.44,.798,-.03,.01,.019,.514);
+        box(b,metal,side*.516,.478,-.025,.161,.014,.456);
+        box(b,pane,side*.516,.57,.214,.16,.17,.005);
+        box(b,metal,side*.516,.657,.214,.161,.006,.007);
+        box(b,pane,side*.587,.57,-.009,.004,.17,.45);
+        box(b,wood,side*.585,.659,-.009,.012,.009,.459);
+      }
+      for(let i=0;i<11;i++){
+        box(b,wood,.509,.491,-.235+i*.042,.14,.007,.038);
+      }
+      for(const i of [-1,1]){
+        const x=.697*i,z=i>0?.282:.32;
+        box(b,wood,x,.091,z,.15,.028,.131);
+        box(b,gravel,x,.106,z,.14,.004,.122);
+        if(window.MJFlora?.miniature){
+          window.MJFlora.miniature(b,x,.108,z,i>0?.43:.55,i*1.22);
+          K.shadow(b,x,.109,z,.145,.12,.48);
+        }
       }
     }
+    // 以细分三角叶片沿小径排布苔草，远景沙盘沿用简化支叶。
+    const pos=[],colors=[],idx=[];
+    function clump(x,y,z,h,tint) {
+      for(let i=0;i<16;i++){
+        const n=pos.length/3,a=i*2.4,dx=.005*cos(a),dz=.005*sin(a);
+        const r=rnd()*5,top=y+h*(.48+rnd()*.55);
+        pos.push(x-dz,y,z+dx,x+dz,y,z-dx,x+r*dx,top,z+r*dz);
+        colors.push(.11,.13,.056,.12,.14,.05,.64*tint,.7*tint,.28*tint);
+        idx.push(n,n+1,n+2);
+      }
+    }
+    for(const side of [-1,1]){
+      if(detailed)for(let j=0;j<29;j++)clump(side*(.62+rnd()*.11),.094,-.31+.48*rnd(),.03+.038*rnd(),rnd()*.55+.45);
+      if(!detailed||!window.MJFlora?.miniature){
+        for(let j=0;j<12;j++)clump(side*(.63+.104*rnd()),.075,.236*rnd(),.096+.13*rnd(),rnd()*.49+.51);
+      }
+    }
+    const blades=new T.BufferGeometry();
+    blades.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+    blades.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+    blades.setIndex(idx);blades.computeVertexNormals();
+    mesh(b,blades,new T.MeshLambertMaterial({side:T.DoubleSide,vertexColors:true}));
     return b;
   }
   const warm=0xfff0c3,wall=0xe8e6de;
@@ -1656,20 +1797,87 @@
     const {scene,group,box,mat,wood,label,person,screen,shadow}=K;
     const g=room(K,'workshop'),drawing=plan();
     const frame=mat(0x273036), paper=mat(0xf9f6ed);
-    // Two study benches flank a continuous demonstration table.
+    // 窗边日光掠过数位屏。侧墙的样板、铜夹和长案用同一套材质。
+    K.sun.position.set(14.8,4.29,-2.8);
+    K.sun.color.setHex(0xffdfb5); K.sun.intensity=1.54;
+    const brass=mat(0xe0ad70,{metalness:.56,roughness:.28});
+    const linen=mat(0x9c8c74,{map:g.userData.finish});
+    const board=mat(0x3b4d44),walnut=mat(0x745037,{map:wood.map});
+    const sample=[wood,paper,board,linen,walnut,g.userData.cloth,brass,frame];
+    const rnd=random(135);
+    function kit(x,z,sign){
+      const set=group(g,x,.76,z);
+      set.rotation.y=.19*sign;
+      // 剖开的卷纸筒、内卷纸边、黄铜镇纸和一叠材料手册。
+      for(let i=0;i<2;i++){
+        const X=sign*(i*.105-.052);
+        const tube=mesh(set,new T.CylinderGeometry(.044,.044,.534,28,1,true),paper,X,.045,0);
+        tube.rotation.x=PI/2;
+        const inside=mesh(set,new T.CylinderGeometry(.039,.039,.53,28,1,true),linen,X,.045,0);
+        inside.rotation.x=PI/2;
+        for(const side of [-1,1]){
+          const ring=mesh(set,new T.RingGeometry(.039,.044,24),paper,X,.045,side*.267);
+          if(side<0)ring.rotation.y=PI;
+        }
+        cylWrap(set,X,.045,.059,brass);
+      }
+      for(let i=0;i<3;i++){
+        const folio=group(set,.27*sign,.021+i*.042,.01);
+        folio.rotation.y=(rnd()-.5)*.28;
+        box(folio,sample[3+i],0,0,0,.238,.04,.318);
+        box(folio,paper,.005,0,.004,.231,.031,.318);
+        box(folio,brass,-.108,0,.156,.01,.027,.009);
+      }
+      K.shadow(set,.14*sign,.001,0,.81,.63,.42);
+    }
+    function cylWrap(set,x,y,z,m){
+      K.cyl(set,m,x,y,z,.045,.045,.017,24).rotation.x=PI/2;
+    }
     table(K,g,0,1.12,4.88,1.67);
     for(let i=0;i<4;i++){
-      const sheet=box(g,paper,-1.1,.798+.012*i,1.11,1.45,.012,.87,.005);
+      const sheet=box(g,paper,-1.1,.767+.012*i,1.11,1.45,.012,.87,.005);
       sheet.rotation.y=(3-i)*.041;
     }
-    picture(g,drawing,-1.1,.847,1.11,1.41,.846).rotation.x=-PI/2;
-    line(K,g,0x49352b,[-.32,.791,.64],[-.24,.791,1.41],.021);
-    line(K,g,0xbe7d37,[-.235,.792,.73],[-.163,.792,1.35],.016);
+    picture(g,drawing,-1.1,.81,1.11,1.41,.846).rotation.x=-PI/2;
+    // 带刻度的三棱尺与削尖的铅笔，贴着图纸外沿放置。
+    const rule=group(g,-.299,.765,1.13);
+    rule.rotation.y=.062;
+    box(rule,brass,0,.009,0,.056,.017,.799,.004);
+    for(let i=-38;i<=38;i++)box(rule,frame,-.021+(i%5?0:.005),.0185,i*.01,i%5?.011:.021,.001,.001);
+    for(let j=0;j<2;j++){
+      const pen=group(g,-.176+.038*j,.775,1.08+j*.084);
+      pen.rotation.y=-.115+j*.126;
+      line(K,pen,j?frame:walnut,[0,0,-.193],[0,0,.181],.012);
+      line(K,pen,paper,[0,0,.181],[0,0,.218],.012,.002);
+      line(K,pen,frame,[0,0,.214],[0,0,.223],.004,.001);
+      line(K,pen,brass,[0,0,-.184],[0,0,-.156],.0124);
+    }
+    kit(-2.18,1.54,1);kit(2.164,1.12,-1);
+    const swatch=group(g,-.79,.76,1.737);
+    for(let i=0;i<7;i++){
+      const fan=group(swatch,0,i*.005+.003,0);
+      fan.rotation.y=(i-3)*.119;
+      box(fan,paper,.127,0,0,.29,.005,.066);
+      box(fan,sample[i],.158,.003,0,.21,.002,.06);
+    }
+    K.cyl(swatch,brass,0,.019,0,.012,.012,.043);
+
     model(K,g,1.01,.76,1,1.23);
     fill(K,.16,2.35,2.65,0xffefdc,.68,4.1);
     shadow(scene,1.02,.78,1,2.66,1.72,.41);
     for(const s of [-1,1]){
       table(K,g,s*4.62,1.04,1.53,6.56);
+      for(const z of [-1.49,.5,3.07])kit(4.39*s,z,-s);
+      for(const z of [-.54,2.04]){
+        const lamp=group(g,s*4.52,.76,z);
+        K.cyl(lamp,frame,0,.016,0,.084,.093,.03);
+        line(K,lamp,frame,[0,.032,0],[-s*.17,.43,0],.014);
+        line(K,lamp,frame,[-s*.17,.43,0],[s*.14,.647,0],.014);
+        K.cyl(lamp,brass,-s*.17,.43,0,.031,.031,.04).rotation.x=PI/2;
+        const shade=group(lamp,s*.14,.6,0);shade.rotation.z=s*.45;
+        K.cyl(shade,board,0,0,0,.043,.127,.143,32);
+        K.cyl(shade,light(0xffeda9),0,-.074,0,.119,.119,.005,32);
+      }
       for(let i=0;i<4;i++){
         const z=-1.28+1.55*i;
         const seat=worker(K,g,s*5.62,z,-PI*.5*s,i+(s>0?4:0));
@@ -1684,9 +1892,16 @@
       const sampleColors=[0xd2cabe,0x676554,0x707a76,0xd0ab88,0x774833,0xc3b199,0x49372f,0xa3988a];
       for(let j=0;j<4;j++) {
         for(let i=0;i<6;i++) {
-          box(g,(i+j)%4===0?wood:sampleColors[(i+3*j)%8],s*(3.45+i*.776),.67+j*.779,-6.46,.691,.675,.121,.018);
+          const x=s*(3.45+i*.776),y=.67+j*.779;
+          const id=(i+3*j)%8;
+          const finish=(i+j)%4===0?wood:id%3?sample[id]:mat(sampleColors[id],{map:g.userData.finish});
+          box(g,finish,x,y,-6.46,.695,.672,.109,.009);
+          box(g,brass,x,y-.305,-6.4,.125,.023,.011);
+          if((i+j)%5===0)for(let k=-6;k<=6;k++)box(g,walnut,x+k*.048,y+.021,-6.393,.034,.572,.036);
         }
-        box(g,wood,5.46*s,.279+j*.779,-6.41,4.82,.043,.4);
+        const y=.279+j*.779;
+        box(g,walnut,5.46*s,y,-6.41,4.82,.043,.4);
+        box(g,light(0xffdd9d),5.46*s,y+.027,-6.31,4.76,.009,.013);
       }
     }
     // 评图桌另一侧是讲解席，保留开向大屏的视线。

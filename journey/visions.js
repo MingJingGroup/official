@@ -1185,55 +1185,13 @@
         }
       }
     }
-    // 透光的树冠分成三层，叶簇沿分叉生长。阴影穿过玻璃，落到座椅和地面上。
-    const canopy=K.mat(0x789049,{side:T.DoubleSide,roughness:.87,emissive:0x181a06});
-    const paleLeaf=K.mat(0xa5a959,{side:T.DoubleSide,emissive:0x393117});
-    const limb=new T.CylinderGeometry(.74,1,1,7);
     const V=(x,y,z)=>new T.Vector3(x,y,z);
-    const up=V(0,1,0);
-    function branch(start,end,r){
-      const axis=end.clone().sub(start),m=start.clone().lerp(end,.5);
-      const o=mesh(garden,limb,bark,m.x,m.y,m.z);
-      o.scale.set(r,axis.length()+.016,r);
-      o.quaternion.setFromUnitVectors(up,axis.normalize());
-    }
-    for(const [x,z,tilt] of [[-5.51,-5.12,.8],[-2.19,-7.25,-.61],[1.03,-5.92,-.53],[-.37,-9.53,1.41]]){
-      const trunk=V(x,-2.1,z),fork=V(x+.39*tilt,1.47,z+.04);
-      // 不同树的树心偏移，粗枝随梢端下垂。窗内外用同一盏太阳光。
-      fork.x-=.41;fork.y=.43+rnd()*.68;
-      const curve=new T.CatmullRomCurve3([trunk,trunk.clone().lerp(fork,.61).add(V(.086,0,-.29)),fork,
-        fork.clone().add(V(-.237*tilt,.742,.06)),fork.clone().add(V(.32*tilt,1.74,.15))]);
-      const trunkMesh=new T.TubeGeometry(curve,18,1,9);
-      const p=trunkMesh.attributes.position;
-      for(let i=0;i<p.count;i++){
-        const ratio=Math.floor(i/10)/18,c=curve.getPointAt(ratio);
-        const pt=V(p.getX(i),p.getY(i),p.getZ(i)).sub(c);
-        pt.multiplyScalar(.197*(1-.667*ratio)*(1+.052*sin(i*2.6))).add(c);
-        p.setXYZ(i,pt.x,pt.y,pt.z);
-      }
-      trunkMesh.computeVertexNormals();
-      mesh(garden,trunkMesh,bark,0,0,0);
-      for(let j=0;j<8;j++){
-        const t=j*2.45+tilt;
-        const base=curve.getPoint(.5+j*.058);
-        const end=V(x+tilt+2.68*sin(t),1.661+2.83*rnd(),z+1.63*cos(t));
-        const joint=base.clone().lerp(end,.49);
-        joint.x+=.181*sin(t*3);joint.y-=.08;
-        branch(base,joint,.053);
-        branch(joint,end,.031);
-        for(let k=0;k<9;k++){
-          const root=joint.clone().lerp(end,rnd());
-          const peak=V(root.x+2*rnd()-1,root.y+.621*rnd()-.28,root.z+2*rnd()-1);
-          branch(root,peak,.011);
-          for(let l=0;l<18;l++){
-            const ax=rnd()-.5,ay=rnd()-.5,az=rnd()-.5;
-            const foliage=mesh(garden,tip,l%5?canopy:rnd()>.42?leaf:paleLeaf,
-              peak.x+ax*.71,peak.y+ay*.53,peak.z+az*.8);
-            foliage.rotation.set(ay*4,az*4,ax*3.4);
-            foliage.scale.set(.12,.16+.14*rnd(),.18);
-          }
-        }
-      }
+    // 从两侧树冠间看见林地，窗口的细枝在植栽资源缺失时仍然保留。
+    if(window.MJFlora){
+      const elm=window.MJFlora.orchard(K,garden);
+      elm(-5.5,-1.1,-7.6,7,1.1);
+      elm(-1.48,-.82,-9.62,7.95,.87);
+      elm(2,-1.6,-8.3,6.67,1.15);
     }
     K.merge(garden);
     const glass=K.mat(0x9bbaba,{opacity:.075,transparent:true,depthWrite:false,metalness:.28,roughness:.14});
@@ -1950,7 +1908,57 @@
     const {renderer,scene,group,box,cyl,person,plant,shadow,label}=K;
     const F=tools(K);
     const {flat,paint,card,glow,light,rnd}=F;
-    const office=group(), rig=group(office);
+    const office=group(), rig=group(office),crew=group(office);
+    const showTime={value:0};
+    // 人物和随骨骼移动的配件独立于静态设备，防止合批后耳机停留在空中。
+    function headphones(actor,boom=false){
+      const bone=actor.children.filter(node=>node.isBone)[2];
+      if(!bone)return;
+      const phones=group(bone,0,.016,0);
+      const profile=[[-.109,0],[-.103,.084],[-.064,.131],[0,.146],[.064,.131],[.103,.084],[.109,0]];
+      for(const z of [-.013,.012])tube(phones,rubber,profile.map(([x,y])=>[x,y,z]),.011);
+      tube(phones,alloy,profile.map(([x,y])=>[x,y-.004,0]),.008);
+      for(const side of [-1,1]){
+        for(const [x,r,d,m] of [[.088,.057,.027,rubber],[.106,.054,.019,panel],[.118,.043,.008,alloy],[.124,.041,.009,steel]]){
+          cyl(phones,m,x*side,0,0,r,r,d,28).rotation.z=PI/2;
+        }
+        box(phones,amber,.13*side,0,0,.003,.006,.038);
+      }
+      if(boom){
+        tube(phones,rubber,[[.117,-.029,.017],[.101,-.061,.11],[.043,-.055,.123]],.003);
+        sphere(phones,rubber,.044,-.055,.123,.018,.009,.009);
+      }
+      K.merge(phones);
+    }
+    // 内屏的播放指针和峰值电平都在显卡上更新，仅使用一张静态轨道底图。
+    function signal(parent,x,y,z,w,h,map,kind){
+      const display=card(parent,x,y,z,w,h,map,false);
+      display.material.customProgramCacheKey=()=>kind;
+      display.material.onBeforeCompile=shader=>{
+        shader.uniforms.tick=showTime;
+        shader.fragmentShader='uniform float tick;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+          #include <map_fragment>
+          vec2 st=vUv;
+          float channel=floor(st.x*113.);
+          float level=.57+.13*sin(tick*4.2+channel*.54)+.075*cos(tick*13.6+channel*3.);
+          if(st.x>.854 && st.y<.937 && st.y>.073){
+            float led=step(.19,fract(st.x*113.))*step(.22,fract(st.y*64.));
+            vec3 hue=mix(vec3(.11,.82,.51),vec3(1.,.66,.24),step(.65,st.y));
+            diffuseColor.rgb=vec3(.03,.085,.092)+hue*led*(.14+.86*step(st.y,level));
+          }
+          float cursor=.13+.71*fract(tick/13.);
+          float p=1.-smoothstep(.001,.0025,abs(cursor-st.x));
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.,.39,.13),p*step(st.y,${kind==='sound'?'.94':'.38'}));
+        `);
+      };
+      return display;
+    }
+    const actors=[];
+    function seat(performer){
+      const head=performer.children.filter(node=>node.isBone)[2];
+      if(head)actors.push({actor:performer,head});
+      return performer;
+    }
     // 只构建正在播放的一幕。纹理未就绪时仍可看原有三维布景。
     const sets=[moonBridge,orbital,forum].map(make=>({make}));
     function currentTake(index){
@@ -2032,12 +2040,35 @@
     sealed.userData.scan="slab";
     function monitor(parent,x,z,w){
       const y=screenY;
+      // 监视器前框：防眩遮光沿、散热开孔、菜单键和指示灯。
+      for(const s of [-1,1]){
+        box(parent,chassis,x+s*(w*.5+.032),y,z+.025,.014,screenH+.092,.111);
+        box(parent,panel,x,y+s*(screenH*.5+.018),z-.004,w+.047,.029,.011);
+      }
+      box(parent,chassis,x,y+screenH*.5+.037,z+.029,w+.089,.014,.156);
+      for(let i=0;i<45;i++)box(parent,rubber,x+(i-22)*.039,y+screenH*.5+.045,z-.008,.017,.004,.041);
+      for(let i=0;i<7;i++)cyl(parent,enamel,x+w*.257+i*.039,y-screenH*.5-.021,z,.009,.009,.008,12).rotation.x=PI/2;
+      box(parent,alloy,x,y-screenH*.5-.023,z,.111,.006,.003);
       box(parent,steel,x,y,z-.055,w+.084,w*.5625+.093,.097,.019);
       box(parent,panel,x,1,z-.087,.106,.411,.102);
       box(parent,panel,x,.81,z+.034,w*.37,.036,.298,.016);
       box(parent,flat(0x64e8ef),x+w*.429,y-w*.281-.022,z-.003,.036,.006,.004);
     }
-    const ceramic=K.mat(0xc8a98f);
+    const ceramic=K.mat(0xc8a98f,{roughness:.27});
+    const chassis=K.mat(0x2b303a,{metalness:.45,roughness:.31});
+    const enamel=K.mat(0x5b6776,{metalness:.35,roughness:.43});
+    // 键盘、调色台与信号机柜共用一套烤漆和丝印色。
+    const keyCaps=paint(800,224,(c,w,h)=>{
+      c.fillStyle='#22232c';c.fillRect(0,0,w,h);
+      const rows=['1 2 3 4 5 6 7 8 9 0 + −','Q W E R T Y U I O P [ ]','A S D F G H J K L : ; /','Z X C V B N M < > ↑ ↓ ←'];
+      c.font='bold 17px monospace';
+      for(let i=0;i<4;i++)for(let j=0;j<12;j++){
+        const x=9+j*65,y=6+i*54;
+        c.fillStyle=['#536477','#96583d','#437269','#424854'][(i*4+j)%7]||'#2a303c';
+        c.fillRect(x,y,60,49);
+        c.fillStyle='#f8f3e6';c.fillText(rows[i].split(' ')[j],x+22,y+29);
+      }
+    });
     function workstation(x,z,hero=false,style=0,yaw=0){
       const desk=group(rig,x,0,z);desk.rotation.y=yaw;
       const w=hero?3.18:2.41;
@@ -2051,15 +2082,29 @@
       if(hero)monitor(desk,0,0,screenW);
       const off=hero?-.81:0;
       box(desk,panel,off,.808,.454,.547,.048,.177,.014);
-      for(let i=0;i<4;i++)for(let j=0;j<15;j++)
-        box(desk,i===0?0x7a8395:steel,off+(j-7)*.034,.835,.391+i*.041,.03,.009,.03);
+      const keys=mesh(desk,new T.PlaneGeometry(.531,.159),mat(0xffffff,{map:keyCaps,roughness:.61}),off,.833,.454);
+      keys.rotation.x=-PI/2;
       box(desk,0xc7c7bd,off+.378,.812,.457,.084,.057,.11,.024);
       if(hero)cyl(desk,ceramic,w*.417,.851,.391,.058,.047,.157);
       if(hero)cyl(desk,0x452b20,w*.417,.931,.391,.051,.049,.012);
       if(hero)F.ring(desk,ceramic,w*.417+.058,.864,.391,.037,.009,0);
       if(hero){
         // 调色台的三颗轨迹球、旋钮与传输键。
-        box(desk,steel,.26,.809,.476,.88,.061,.271,.019);
+        box(desk,chassis,.26,.809,.476,.88,.061,.271,.019);
+        box(desk,rubber,.26,.822,.634,.874,.058,.054,.022);
+        for(let i=0;i<3;i++){
+          const x=.075+i*.186;
+          for(let j=0;j<22;j++){
+            const angle=.57+j*.233;
+            box(desk,j%5?enamel:ice,x+.082*cos(angle),.842,.494+.08*sin(angle),.006,.004,.003).rotation.y=-angle;
+          }
+          for(let j=0;j<7;j++)box(desk,j<2?ice:enamel,x-.062+.021*j,.842,.337,.018,.008,.028);
+          for(let j=0;j<4;j++){
+            const dx=x-.063+.042*j;
+            cyl(desk,alloy,dx,.867,.395,.012,.013,.004);
+            box(desk,rubber,dx,.87,.401,.003,.002,.01).rotation.y=j*.54;
+          }
+        }
         for(let j=0;j<3;j++){
           const x=.075+j*.186;
           cyl(desk,panel,x,.84,.496,.071,.079,.018,32);
@@ -2070,14 +2115,34 @@
           box(desk,j===2?strip:panel,.26+sign*.357,.847,.402+j*.045,.076,.012,.031);
       }
       box(desk,steel,off,.474,.978,.56,.11,.478,.031);
-      box(desk,panel,off,.789,1.19,.541,.641,.112,.048).rotation.x=.12;
+      const back=group(desk,off,.802,1.176);back.rotation.x=.162;
+      box(back,steel,0,0,0,.541,.604,.084,.039);
+      box(back,felt,0,.017,.022,.496,.523,.061,.028);
+      box(back,rubber,0,.383,0,.348,.134,.086,.039);
+      for(const s of [-1,1]){
+        line(back,chassis,[.106*s,.244,0],[.106*s,.371,0],.012);
+        tube(back,chassis,[[0,-.269,.085],[.148*s,-.111,.078],[.204*s,.012,.079],[.248*s,.18,.041]],.02);
+        line(desk,enamel,[off+s*.282,.465,.994],[off+s*.295,.661,.974],.014);
+        box(desk,rubber,off+s*.295,.66,.943,.055,.034,.291,.016);
+      }
+      box(back,rubber,0,-.162,.087,.077,.23,.061,.027);
       cyl(desk,steel,off,.242,.994,.054,.054,.472);
       for(let j=0;j<5;j++){
         const x=off+.288*cos(j*tau/5),z=.994+.288*sin(j*tau/5);
         F.line(desk,steel,[off,.106,.994],[x,.061,z],.025);
         cyl(desk,steel,x,.042,z,.042,.042,.045,10).rotation.z=PI/2;
       }
-      person(desk,off,0,.961,{yaw:PI+(hero?-.456:0),style,shirt:[0x42928c,0xcb6f42,0x525a80,0xb6abb2][style],seated:true,pose:'work'});
+      const bay=group(crew,x,0,z);
+      bay.rotation.y=yaw;
+      const editor=seat(person(bay,off,0,.94,{yaw:PI+(hero?-.372:0),style,
+        shirt:[0x246267,0xc28951,0x545978,0x58655a][style],seated:true,pose:'work'}));
+      if(hero||style===2)headphones(editor);
+      const cablePath=[[.322,.819,.449],[.261,.802,.265],[.051,.792,.152],[.02,.791,-.261],[-.365,.793,-.34],[-.426,.71,-.403],[-.412,.38,-.41]];
+      tube(desk,rubber,cablePath.map(([u,v,r])=>[off+u,v,r]),.004);
+      for(let i=0;i<2;i++){
+        const dx=.35*i-.36;
+        tube(desk,rubber,[[dx,1.187,-.117],[dx+.05,.838,-.308],[dx+.103,.623,-.445],[dx+.072,.381,-.418],[.105,.331,-.237]],.008);
+      }
       shadow(desk,0,0,.35,w*1.5,2.54,.54);
       shadow(desk,off,0,1.01,1.29,1.06,.42);
       if(hero){
@@ -2196,7 +2261,17 @@
     });
     box(mixDesk,rubber,0,1.246,-.081,1.507,.626,.083,.016);
     box(mixDesk,panel,0,1.027,-.102,.102,.49,.103);
-    card(mixDesk,0,1.246,-.035,1.463,.582,audioMap,false);
+    signal(mixDesk,0,1.246,-.035,1.463,.582,audioMap,'sound');
+    // 混音台旁独立的电平表与监听音量。
+    for(let j=0;j<12;j++){
+      for(let i=0;i<3;i++){
+        const x=-.956+.038*j,z=.275+i*.051;
+        cyl(mixDesk,i===1?enamel:chassis,x,.816,z,.014,.014,.047,12);
+        box(mixDesk,i===1?amber:ice,x,.841,z,.004,.003,.012).rotation.y=i+j*.316;
+      }
+      box(mixDesk,rubber,-.956+.038*j,.788,.448,.012,.014,.121);
+      box(mixDesk,chassis,-.956+.038*j,.804,.42+.058*rnd(),.027,.019,.048);
+    }
     for(const s of [-1,1])speaker(mixDesk,s*.984,1.009,-.05);
     for(let j=0;j<11;j++){
       box(mixDesk,steel,.587+j*.038,.802,.39,.027,.039,.332);
@@ -2230,7 +2305,19 @@
     cyl(booth,alloy,.138,1.918,-1,.048,.046,.214);
     ring(booth,rubber,-.005,1.847,-.965,.108,.011).rotation.y=.9;
     tube(booth,rubber,[[.138,1.974,-1],[.16,2.219,-1],[.536,1.45,-1],[.49,.62,-.892]],.008);
-    person(booth,-.388,0,-1.17,{yaw:1.03,shirt:0xa19d8b,style:1});
+    const reader=person(crew,-4.269,0,-4.72,{yaw:1.32,shirt:0x827866,style:1,height:1.82,
+      handLeft:[-4.235,1.64,-4.562],handRight:[-3.89,1.215,-4.91]});
+    headphones(reader);
+    // 录音棚的话筒、电容振膜网罩、弹簧架与朗读台。
+    for(const y of [1.852,1.954])ring(booth,enamel,.138,y,-1,.079,.006,PI/2);
+    for(let j=0;j<10;j++){
+      const a=j*tau/10;
+      line(booth,pale,[.138+.079*cos(a),1.856,-1+.079*sin(a)],[.138+.079*cos(a+.6),1.952,-1+.079*sin(a+.6)],.002);
+    }
+    line(booth,chassis,[.045,.072,-1.307],[.045,1.234,-1.307],.018);
+    const scriptRest=group(booth,.045,1.263,-1.307);scriptRest.rotation.set(-.14,-1.23,0,'YXZ');
+    box(scriptRest,steel,0,0,0,.476,.364,.023,.007);
+    box(scriptRest,ceramic,0,0,.013,.403,.303,.002);
     label(booth,'录 音 中',0,3.317,.13,.59,.13,'#ff8454','#4b1216');
     glow(office,-3.97,3.317,-3.46,.87,0xff6331,.21);
     light(office,-4.56,2.68,-5.016,0x80ccff,2.13,3.58);
@@ -2310,9 +2397,47 @@
       shadow(g,0,0,0,w*1.59,d*1.7,.63);
       return g;
     }
-    roadCase(3.898,.009,-1.353,1.325,.629,.684,-.478);
-    roadCase(3.898,.649,-1.354,.836,.467,.554,-.415);
-    roadCase(4.845,.009,-.379,.851,.524,.695,-.81);
+    // 右侧剪辑副台。横屏核对素材和时间轴，竖屏看示波器与通道。
+    const bay=group(rig,3.88,0,-1.37);bay.rotation.y=-.61;
+    workstation(3.88,-1.37,false,3,-.61);
+    box(bay,steel,0,1.244,-.081,1.22,.717,.076,.016);
+    box(bay,panel,0,.885,-.132,.101,.208,.081);
+    box(bay,steel,0,.792,-.081,.435,.023,.231,.007);
+    signal(bay,0,1.244,-.039,1.176,.657,editingScreen(0),'edit');
+    const side=group(bay,-.865,1.231,.071);side.rotation.y=.64;
+    box(side,steel,0,0,0,.491,.763,.071,.013);
+    box(side,panel,0,-.374,-.065,.075,.159,.066);
+    const scopes=paint(368,572,(c,w,h)=>{
+      c.fillStyle='#0c1b27';c.fillRect(0,0,w,h);
+      c.strokeStyle='#425461';c.lineWidth=1;
+      c.beginPath();
+      for(let j=1;j<=4;j++){
+        c.moveTo(171+34*j,164);c.arc(171,164,34*j,0,tau);
+        c.moveTo(15,303+54*j);c.lineTo(355,303+54*j);
+      }
+      c.moveTo(16,164);c.lineTo(326,164);c.moveTo(171,10);c.lineTo(171,308);c.stroke();
+      c.globalCompositeOperation='lighter';
+      for(let i=0;i<3;i++){
+        c.fillStyle=['#c9474e66','#52bd7366','#4185d966'][i];
+        for(let j=0;j<1300;j++){
+          const p=rnd(),x=p*103,r=144*rnd()**2,a=.48+2.09*i+rnd()*.5;
+          c.fillRect(171+r*sin(a),164+r*cos(a),2,2);
+          c.fillRect(19+i*111+x,474-62*sin(6*p)-28*sin(14*p+i)-62*rnd(),1,3);
+        }
+      }
+    });
+    card(side,0,0,.038,.446,.717,scopes,false);
+    speaker(bay,.973,1.008,.021);
+    tube(bay,rubber,[[-.88,1.023,.021],[-.795,.814,-.147],[-.703,.793,-.347],[-.611,.59,-.428]],.007);
+    const paper=mat(0xece5d4,{roughness:.86});
+    const editNotes=group(bay,.706,.797,.418);editNotes.rotation.y=.38;
+    box(editNotes,walnut,0,0,0,.261,.023,.357);
+    box(editNotes,paper,0,.013,0,.256,.013,.353);
+    line(editNotes,rubber,[.061,.023,.134],[.113,.023,-.029],.007);
+    for(let i=0;i<9;i++)box(editNotes,enamel,-.021,.02,-.121+.016*i,.126+.035*rnd(),.001,.002);
+    shadow(bay,.706,.78,.418,.497,.45,.4);
+    spill(office,3.84,1.26,-1.23,2.32,1.611,0xb4d2ff,.093);
+    roadCase(5.182,.009,.43,.851,.524,.695,-.81);
     roadCase(-4.638,.009,1.61,1.027,.546,.592,.523);
     const loader=roadCase(2.291,.009,1.474,.824,.464,.551,-.379);
     for(let i=0;i<3;i++)lens(loader,i*.181-.214,.468,0,.145+i*.073,.072);
@@ -2367,9 +2492,9 @@
       box(rig,steel,6.326*side,2.136,8,.157,4.28,29);
     }
     for(const s of [-1,1]){
-      const sx=s===-1?-3.439:2.825;
-      const stand=group(rig,sx,0,2.47);
-      stand.rotation.y=-s*(s===-1?2.04:2.33);
+      const sx=s===-1?-2.964:3.247, sz=s===-1?2.18:2.47;
+      const stand=group(rig,sx,0,sz);
+      stand.rotation.y=-s*(s===-1?2.29:2.42);
       for(let j=0;j<3;j++){
         const x=.63*cos(j*tau/3),z=.63*sin(j*tau/3);
         F.line(stand,panel,[0,1.17,0],[x,.031,z],.03);
@@ -2387,30 +2512,51 @@
       ].map(v=>new T.Vector3(...v)));
       const cable=new T.TubeGeometry(cord,76,.009,5,false),v=cable.attributes.position;
       for(let i=0;i<v.count;i++)v.setY(i,Math.max(-.008,v.getY(i)));
-      F.mesh(rig,cable,rubber,sx,0,2.47);
+      F.mesh(rig,cable,rubber,sx,0,sz);
       if(s===-1){
-        box(stand,steel,0,1.72,0,.438,.372,.561,.035);
-        box(stand,panel,.268,1.84,0,.105,.19,.27,.032);
-        box(stand,panel,0,1.72,-.316,.297,.297,.103,.02);
-        for(let i=0;i<6;i++)box(stand,rubber,0,1.624+i*.038,-.369,.242,.017,.023);
-        for(let j=0;j<9;j++)cyl(stand,j%2?0x48444a:steel,0,1.727,.303+j*.04,.148+.014*(j%2),.151,.039).rotation.x=PI/2;
-        cyl(stand,0x0b1321,0,1.727,.63,.143,.143,.016).rotation.x=PI/2;
-        F.ring(stand,K.mat(0x9a6544),0,1.727,.639,.136,.005,0);
-        K.sphere(stand,0x264158,0,1.727,.634,.116,.116,.029);
-        K.sphere(stand,0x8db4ce,.056,1.768,.656,.026,.012,.007);
-        const display=group(stand,0,2.135,-.033);display.rotation.y=.736;
+        const device=group(stand,0,.202,0);device.scale.setScalar(.762);
+        box(device,steel,0,1.72,0,.438,.372,.561,.035);
+        box(device,panel,.268,1.84,0,.105,.19,.27,.032);
+        box(device,panel,0,1.72,-.316,.297,.297,.103,.02);
+        for(let i=0;i<6;i++)box(device,rubber,0,1.624+i*.038,-.369,.242,.017,.023);
+        for(let j=0;j<9;j++)cyl(device,j%2?0x48444a:steel,0,1.727,.303+j*.04,.148+.014*(j%2),.151,.039).rotation.x=PI/2;
+        cyl(device,0x0b1321,0,1.727,.63,.143,.143,.016).rotation.x=PI/2;
+        F.ring(device,K.mat(0x9a6544),0,1.727,.639,.136,.005,0);
+        K.sphere(device,0x264158,0,1.727,.634,.116,.116,.029);
+        K.sphere(device,0x8db4ce,.056,1.768,.656,.026,.012,.007);
+        const display=group(device,0,2.135,-.033);display.rotation.y=.736;
         box(display,panel,0,0,0,.391,.243,.053,.012);
         card(display,0,0,-.029,.356,.201,cameraFeed,false).rotation.y=PI;
         for(const s of [-1,1]){
-          box(stand,alloy,s*.122,1.515,.185,.014,.014,.884);
-          box(stand,rubber,s*.207,1.724,.631,.021,.314,.104);
-          box(stand,steel,0,1.724+s*.158,.631,.44,.016,.13);
-          for(let k=0;k<6;k++)box(stand,panel,s*.224,1.697,-.204+.024*k,.022,.204,.011);
+          box(device,alloy,s*.122,1.515,.185,.014,.014,.884);
+          box(device,rubber,s*.207,1.724,.631,.021,.314,.104);
+          box(device,steel,0,1.724+s*.158,.631,.44,.016,.13);
+          for(let k=0;k<6;k++)box(device,panel,s*.224,1.697,-.204+.024*k,.022,.204,.011);
         }
-        box(stand,red,-.23,1.85,.066,.019,.018,.073);
-        tube(stand,rubber,[[-.202,1.77,-.266],[-.289,1.944,-.144],[-.217,1.983,.096],[0,2.071,.008]]);
-        box(stand,steel,0,1.99,0,.125,.087,.418,.02);
-        box(stand,flat(0xfe5832),.19,1.85,.282,.034,.031,.016);
+        box(device,red,-.23,1.85,.066,.019,.018,.073);
+        tube(device,rubber,[[-.202,1.77,-.266],[-.289,1.944,-.144],[-.217,1.983,.096],[0,2.071,.008]]);
+        box(device,steel,0,1.99,0,.125,.087,.418,.02);
+        box(device,flat(0xfe5832),.19,1.85,.282,.034,.031,.016);
+        // 变焦镜筒、跟焦轮、侧面信息屏与液压云台操作杆。
+        for(let j=0;j<50;j++){
+          const a=.125+j*.053;
+          const dx=-.165*sin(a),dy=1.727+.165*cos(a);
+          box(device,j%5?enamel:ceramic,dx,dy,.458,.005,.004,j%5?.013:.029).rotation.z=a;
+          box(device,chassis,dx,dy,.353,.007,.006,.056).rotation.z=a;
+        }
+        for(const [r,x,m] of [[.079,-.21,chassis],[.066,-.248,ceramic],[.049,-.272,rubber]]){
+          cyl(device,m,x,1.637,.341,r,r,.047,24).rotation.z=PI/2;
+        }
+        box(device,rubber,-.224,1.741,.079,.016,.128,.219);
+        box(device,flat(0x539bb5),-.233,1.748,.079,.004,.088,.192);
+        for(let i=0;i<5;i++){
+          box(device,ice,-.236,1.748,.018*i+.012,.004,.048,.01);
+          cyl(device,i===0?red:panel,-.23,1.639,.036*i-.002,.013,.013,.029,14).rotation.z=PI/2;
+        }
+        tube(device,rubber,[[-.134,1.925,-.22],[-.271,1.963,-.235],[-.295,1.6,-.357],[-.181,1.189,-.131]],.011);
+        line(device,panel,[0,1.385,0],[-.226,1.297,-.50],.026);
+        line(device,rubber,[-.226,1.297,-.50],[-.291,1.24,-.721],.042);
+        cyl(stand,chassis,0,1.269,0,.083,.096,.173);
       }else{
         cyl(stand,panel,0,1.967,-.043,.61,.18,.52,8).rotation.x=PI/2;
         cyl(stand,flat(0xffebcd),0,1.967,.225,.56,.56,.019,8).rotation.x=PI/2;
@@ -2421,13 +2567,34 @@
           const a=tau*j/8;
           F.line(stand,steel,[.18*sin(a),1.967+.18*cos(a),-.303],[.61*sin(a),1.967+.61*cos(a),.22],.009);
         }
-        glow(office,2.499,1.95,2.043,2.51,0xffcd93,.23);
+        for(let i=0;i<13;i++){
+          const a=i*tau/13;
+          box(stand,panel,.157*sin(a),1.967+.157*cos(a),-.422,.013,.013,.196).rotation.z=-a;
+        }
+        for(let i=0;i<2;i++)cyl(stand,alloy,-.044+.088*i,1.887,-.609,.022,.022,.021).rotation.x=PI/2;
+        tube(stand,rubber,[[.104,2.012,-.609],[.211,1.939,-.648],[.225,1.54,-.395],[.067,1.187,.013]],.012);
+        glow(office,2.851,1.95,2.086,2.51,0xffcd93,.27);
         light(office,2.345,2.035,1.914,0xffcd91,1.92,4.18);
       }
-      shadow(office,sx,0,2.47,2.1,1.74,.46);
+      shadow(office,sx,0,sz,2.1,1.74,.46);
     }
+    // 摄影师双手对位跟焦和云台，现场导演用通话耳机与剪辑员确认镜头。
+    const operator=person(crew,-3.496,0,2.63,{yaw:2.07,style:1,height:1.833,
+      shirt:0x697775,pants:0x32333a,handLeft:[-3.115,1.521,2.245],handRight:[-3.214,1.161,2.698]});
+    headphones(operator,true);
+    const opHead=operator.children.filter(o=>o.isBone)[2];
+    shadow(office,-3.496,0,2.63,1.37,1.16,.55);
     const assistant=group(office,1.48,0,.96);
-    person(assistant,0,0,0,{yaw:-2.09,pose:'explain',style:2,shirt:0xd19965});
+    const director=person(assistant,0,0,0,{yaw:-2.09,style:2,shirt:0xd19965,
+      pose:'explain',handLeft:[-.129,1.091,-.365]});
+    headphones(director,true);
+    const directorHead=director.children.filter(o=>o.isBone)[2];
+    const notes=group(assistant,-.131,1.093,-.374);notes.rotation.set(-.827,.58,.13,'YXZ');
+    box(notes,steel,0,0,0,.249,.326,.022,.007);
+    box(notes,paper,0,0,.014,.235,.31,.006);
+    box(notes,enamel,0,.143,.02,.116,.032,.008);
+    for(let i=0;i<11;i++)box(notes,panel,-.015,.102-.019*i,.018,.142+.02*rnd(),.002,.002);
+    K.merge(notes);
     shadow(office,1.48,0,.96,1.36,1.11,.49);
     const studioFloor=mesh(office,new T.PlaneGeometry(23,30),sealed,0,-.01,9);
     studioFloor.rotation.x=-PI/2;
@@ -2489,7 +2656,7 @@
                 sum+=fade*pow(1.-progress,2.);
                 p+=stepRay;
               }
-              gl_FragColor=vec4(tint,.064*sum);
+              gl_FragColor=vec4(tint,.093*sum);
             }`
         });
         mesh(lamp,new T.CylinderGeometry(.11,1.05,4.6,44,1,true),beam,0,0,2.53).rotation.x=-PI/2;
@@ -2516,13 +2683,38 @@
     });
     light(office,.09,1.61,.46,0x91d5ff,1.51,2.47);
     light(office,-3.24,2.163,-1.99,0x73b6ff,2.28,3.64);
-    light(office,-2.77,2.64,3.36,0x99d6ff,2.35,4.54);
+    light(office,-2.406,2.585,3.21,0xadd6ff,2.982,4.54);
+    light(office,3.64,1.716,-1.065,0xa8d3ff,.991,2.68);
     light(office,1.43,2.79,-2.69,0xff9248,2.21,4.72);
     light(office,-.57,3.059,-3.15,0xffb061,.91,2.13);
+    // 片中片转入片场时要同时显示全部设备和演员。趁前三个镜头播放，
+    // 每帧用几毫秒预编译不同材质，不改变演员的骨架层级或当前画面。
+    const preflight=new T.Scene(),pending=[],seen=new Set();
+    preflight.children.push(sun,K.hemi);
+    office.traverse(node=>{
+      if(node.isLight)preflight.children.push(node);
+      if(node.material&&!seen.has(node.material)){
+        seen.add(node.material);
+        pending.push(node);
+      }
+    });
+    function warmStudio(){
+      renderer.shadowMap.enabled=true;
+      const start=performance.now();
+      do{
+        preflight.children.push(pending.pop());
+        renderer.compile(preflight,K.camera);
+        preflight.children.pop();
+      }while(pending.length&&performance.now()-start<3.5);
+    }
     scene.background=new T.Color(0x0d1017);
     const update=(p,t,a)=>{
       if(previews.length)refreshPreviews();
+      showTime.value=t;
+      K.subject=footage;
+      K.portrait=.45*smooth(p-2)*(1-smooth(p-3));
       const take=p<.5?0:p<1.5?1:2;
+      if(p<=2&&pending.length)warmStudio();
       const cut=currentTake(take);
       const old=renderer.getRenderTarget();
       renderer.shadowMap.enabled=cut.useShadow;
@@ -2567,13 +2759,24 @@
       K.sun.position.set(-8,12,3);K.sun.color.set(0xf9e6ca);K.sun.intensity=.53;
       const zoom=smooth(p-2), retreat=smooth(p-3);
       const start=.498*Math.min(screenW/a,screenH)/Math.tan(42*PI/360);
-      const medium=Math.max(3.48,4.43/a),wide=Math.max(7.67,7.34/a);
+      const medium=Math.max(3.49,4.26/a),wide=Math.max(7.74,8.723/a);
       const shift=.163*zoom*(1-retreat)*clamp((1-a)*2);
       particles.position.set(.19*sin(t*.35),.31+.092*sin(.46*t),.14+.15*cos(.26*t));
-      assistant.rotation.y=.105*sin(t*1.31);
-      K.view([.59*zoom-2.1*retreat,screenY+.51*zoom+.184*retreat,
+      const cue=.5+.5*cos(.9*t);
+      assistant.rotation.y=.062*sin(t*1.31);
+      director.userData.discussion={lean:.038+.026*cue,turn:.15-.331*cue,tilt:.014*sin(t*1.4)};
+      directorHead.rotation.set(.215-.172*cue+.058*sin(t*2.33),.336-.608*cue,.024*cos(t));
+      operator.userData.discussion={lean:.132+.042*sin(.963*t),turn:.082,tilt:.029*cos(t)};
+      opHead.rotation.set(-.021+.099*cos(t*1.24),.153+.066*cos(.665*t),.019*sin(.86*t));
+      for(let i=0;i<actors.length;i++){
+        const {actor,head}=actors[i];
+        const response=i===0?Math.pow(.5+.5*cos(.9*t),3):0;
+        actor.userData.discussion={lean:.088+.039*cos(1.22*t+i),turn:-.22*response,tilt:.025*sin(.85*t+i)};
+        head.rotation.set(.11+.126*sin(1.068*t+i)-.133*response,-.42*response+.074*cos(1.08*t+i),.014*sin(.93*t));
+      }
+      K.view([.492*zoom-1.65*retreat,screenY+.353*zoom+.138*retreat,
         mix(mix(start,medium,zoom),wide,retreat)],
-        [shift,screenY-.19*zoom+.24*retreat,-.35*retreat],42+6*zoom+3*retreat);
+        [shift,screenY-.126*zoom+.185*retreat,-.35*retreat],42+6*zoom+3*retreat);
     };
     update.dispose=()=>{target.dispose();sun.shadow.dispose();renderer.shadowMap.autoUpdate=true};
     return update;

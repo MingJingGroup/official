@@ -39,7 +39,8 @@
         images[name]=await resource(name+'.webp');
       }
     }
-    const textures=Promise.all([next(),next(),next(),next()]);
+    // 独立的近景网格与烘焙阴影。弱网或资源缺失时继续使用原始蒙皮网格。
+    const textures=Promise.all([next(),next(),next(),next(),resource('tailored.js',true)]);
     loading=resource('models.js',true).then(async script=>{
       if(!script||!window.MJActors.models?.[0]||!window.MJActors.models[1])return false;
       // 弱网只等待贴图一小段时间。后续镜头仍能使用迟到的纹理。
@@ -59,7 +60,14 @@
     p.y=p.y*.924+Math.max(p.y-.88,0)*.089+Math.max(p.y-1.44,0)*.283;
     return p;
   }
-  function geometry([count,encoded],profile,child,key){
+  function geometry([count,encoded],profile,child,key,refine){
+    // Blender 的近景上衣有单独的高密度拓扑。其余部件复用原权重和 UV，
+    // 每点仅增加三个 1/8 毫米的有符号偏移，以及一个烘焙遮蔽值。
+    const baked=refine&&window.MJActors.tailored?.[key];
+    const tailored=Array.isArray(baked);
+    if(tailored)[count,encoded]=baked;
+    const shading=baked&&atob(tailored?baked[2]:baked);
+    const ao=shading&&new Float32Array(count*3);
     const v=new T.Vector3();
     const raw=atob(encoded), bytes=new Uint8Array(raw.length);
     for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);
@@ -69,7 +77,15 @@
     const facial=skin||lashes||key==='high-poly';
     const face=facial?new Float32Array(count*4):null;
     for(let i=0;i<count;i++){
-      for(let j=0;j<3;j++)p[3*i+j]=shorts[9*i+j]/15000;
+      for(let j=0;j<3;j++){
+        p[3*i+j]=shorts[9*i+j]/15000;
+        if(ao&&!tailored)p[3*i+j]+=(shading.charCodeAt(4*i+j)<<24>>24)/8000;
+      }
+      if(ao){
+        const occlusion=shading.charCodeAt(tailored?i:i*4+3)/255;
+        const value=skin?.44+.56*occlusion:occlusion;
+        ao.fill(value,3*i,3*i+3);
+      }
       if(face)face[4*i+2]=-100;
       // 眼球、眼睑、眉毛和头发共用同一形变场，使侧脸轮廓和五官间距保持一致。
       if(profile && p[3*i+1]>1.49){
@@ -122,6 +138,7 @@
     geo.setAttribute('uv',new T.BufferAttribute(uv,2));
     geo.setAttribute('skinIndex',new T.BufferAttribute(bones,4));
     geo.setAttribute('skinWeight',new T.BufferAttribute(weights,4));
+    if(ao)geo.setAttribute('color',new T.BufferAttribute(ao,3));
     if(face)geo.setAttribute('expression',new T.BufferAttribute(face,4));
     geo.setIndex(new T.BufferAttribute(uints.subarray(count*9),1));
     geo.computeVertexNormals();
@@ -178,14 +195,39 @@
   }
 
   // 眼球着色与睑缘运动基于绑定网格。每个角色持有独立的眨眼和注视参数。
-  function expression(mat,kind,signals,hero=false,focused=false){
+  function expression(mat,kind,signals,hero=false,focused=false,tablet=null){
     const sample=hero&&base.protocol!=='file:'?skinSample(mat):null;
     mat.customProgramCacheKey=()=>sample?'skin-assistant':kind;
     if(sample)mat.defines.MJ_PORTRAIT=1;
+    if(tablet)mat.defines.MJ_TABLET=1;
     mat.onBeforeCompile=shader=>{
       if(sample)Object.assign(shader.uniforms,sample);
       shader.uniforms.mood={value:signals};
       shader.uniforms.attentive={value:+focused};
+      if(tablet){
+        shader.uniforms.toTablet={value:tablet.inverse};
+        shader.uniforms.fromTablet={value:tablet.world};
+        // 在当前平板局部坐标系内微调握姿。大拇指托住背板，四指沿正面收拢。
+        shader.vertexShader='uniform mat4 toTablet,fromTablet;\n'+shader.vertexShader.replace('#include <skinning_vertex>',`
+          #include <skinning_vertex>
+          if(abs(position.x)>.4 && position.y<1.1){
+            vec3 local=(toTablet*vec4(transformed,1.)).xyz;
+            float reach=1.-smoothstep(.177,.213,abs(local.x));
+            if(abs(position.x)<.451){
+              local.z-=.029*reach;
+            }else if(local.z>-.035){
+              vec2 finger=local.yz-vec2(-.026,.028);
+              finger=mat2(.897,-.441,.441,.897)*finger;
+              float blend=reach*smoothstep(-.035,.004,local.z);
+              local.yz=mix(local.yz,finger+vec2(-.026,.024),blend);
+              local.y-=.011*reach*smoothstep(-.01,.019,local.y);
+              float gap=.012-.037*smoothstep(.193,.21,abs(local.x));
+              local.z=mix(local.z,max(local.z,gap),1.-smoothstep(1.003,1.023,position.y));
+            }
+            transformed=(fromTablet*vec4(local,1.)).xyz;
+          }
+        `);
+      }
       const shared='uniform vec4 mood; uniform float attentive; varying vec4 localFace;\n';
       shader.vertexShader=shared+'attribute vec4 expression;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
         #include <begin_vertex>
@@ -236,10 +278,11 @@
           diffuseColor.rgb=mix(iris,white,smoothstep(6.22,7.04,r))*lid;
           diffuseColor.a=1.;
         `).replace('#include <tonemapping_fragment>',`
-          float specDot=1.-smoothstep(.25,1.02,length(d-vec2(-1.85,1.48)));
+          float specDot=1.-smoothstep(.25,1.10,length(d-vec2(-1.85,1.48)));
           specDot+=.45*(1.-smoothstep(.14,.61,length(d-vec2(-.64,1.49))));
           specDot+=.19*(1.-smoothstep(.12,.83,length(d-vec2(2.23,-1.8))));
-          gl_FragColor.rgb+=diffuseColor.rgb*.14+vec3(.9,.89,.84)*specDot;
+          float crescent=smoothstep(.0,2.5,-d.y)*exp(-pow(abs((r-4.89)/1.52),2.));
+          gl_FragColor.rgb+=diffuseColor.rgb*.14+vec3(.9,.89,.84)*specDot+vec3(.083,.047,.024)*crescent;
           #include <tonemapping_fragment>
         `);
       }else{
@@ -298,7 +341,16 @@
           #ifdef USE_MAP
             vec3 grain=fract(vec3(vUv.xyx)*vec3(4763.7,7937.3,1235.1));
             grain+=dot(grain,grain.yzx+17.17);
-            diffuseColor.rgb+=.013*(fract((grain.x+grain.y)*grain.z)-.5);
+            diffuseColor.rgb+=.016*(fract((grain.x+grain.y)*grain.z)-.5);
+          #endif
+        `).replace('#include <roughnessmap_fragment>',`
+          #include <roughnessmap_fragment>
+          #ifdef MJ_PORTRAIT
+            vec2 bridge=p*vec2(.069,.031)+vec2(0.,.94);
+            float gloss=dot(bridge,bridge);
+            // 鼻梁与唇缘在转头时捕捉高光，避免整张脸呈现相同的反射强度。
+            roughnessFactor-=.156*front*exp(-gloss)+.187*lips+.049*blush;
+            diffuseColor.rgb*=vec3(1.)+vec3(.034,-.006,-.002)*blush+vec3(.061,-.039,-.022)*lips;
           #endif
         `).replace('#include <tonemapping_fragment>',`
           vec3 colour=gl_FragColor.rgb;
@@ -340,7 +392,7 @@
       fold=mix(fold*(.5+shoulder*.55)*smoothstep(.018,.059,X),wrinkle,sleeve);
       float placket=front*(1.-smoothstep(-.036,-.009,Y));
       float seam=placket*(1.-smoothstep(0.,.0023,abs(X-.013)));
-      vec2 disk=vec2(tailoring.x,mod(Y+.008,.071)-.035);
+      vec2 disk=vec2(tailoring.x-.003,mod(Y+.0665,.069)-.0345);
       float button=placket*(1.-smoothstep(.003,.0055,length(disk)));
       float cuff=1.-smoothstep(0.,.003,abs(X-.149+.046*Y));
       float height=fold*.00094+.0024*button-.00066*(seam+cuff);
@@ -400,8 +452,9 @@
     const skeleton=new T.Skeleton(bones);
     function part(key,texture,color=0xffffff,options={}){
       const face=key.endsWith('_skin')||key===wig||key==='high-poly'||key.startsWith('eye');
-      const k=(opts.child?'child':'')+(face?style+'_'+variant:female?'F':'M')+key;
-      if(!cache.has(k))cache.set(k,geometry(model.meshes[key],face?profile:null,opts.child,key));
+      const close=!opts.child&&(held||pose==='walk')&&window.MJActors.tailored?.[key];
+      const k=(close?'tailored':opts.child?'child':'')+(face?style+'_'+variant:female?'F':'M')+key;
+      if(!cache.has(k))cache.set(k,geometry(model.meshes[key],face?profile:null,opts.child,key,close));
       let map=null;
       if(texture&&images[texture]){
         if(!cache.has(texture)){
@@ -410,7 +463,7 @@
         }
         map=cache.get(texture);
       }
-      const mat=new T.MeshStandardMaterial({color,map,roughness:.83,skinning:true,...options});
+      const mat=new T.MeshStandardMaterial({color,map,roughness:.83,skinning:true,vertexColors:!!close,...options});
       const mesh=new T.SkinnedMesh(cache.get(k),mat);
       mesh.frustumCulled=false;
       mesh.bind(skeleton,new T.Matrix4());
@@ -420,7 +473,11 @@
     const tone=new T.Color([0xd0c8bc,0xd1b6a2,0xd9cec7,0xd3c6bb][style]||0xdacec3);
     if(opts.skin!=null)tone.lerp(new T.Color(opts.skin),.35);
     const skin=part(outfit+'_skin',female?'female':'male',tone,{roughness:.625});
-    expression(skin.material,'skin',signals,held&&female,headset);
+    const tablet=held&&!headset?{
+      local:new T.Matrix4().makeRotationX(-.13).setPosition(0,1.18,.39),
+      world:new T.Matrix4(),inverse:new T.Matrix4()
+    }:null;
+    expression(skin.material,'skin',signals,held&&female,headset,tablet);
     skin.material.emissiveMap=skin.material.map;
     skin.material.emissive.setHex(0x1a1010);
     skin.material.addEventListener('dispose',()=>skeleton.dispose());
@@ -439,6 +496,8 @@
     part(wig,wig,new T.Color(hair).multiplyScalar(1.46),{side:T.DoubleSide,alphaTest:.27,roughness:.73});
     if((wig==='ponytail01'||(wig==='short03'&&held))&&!opts.child)
       window.MJHair?.fringe(bones[2],rest[2],held,cache,wig==='short03');
+    if(wig==='short02'&&pose==='walk'&&!opts.child)
+      window.MJHair?.fringe(bones[2],rest[2],true,cache,false,true);
     if(female&&held)window.MJHair?.earrings(bones[2],rest[2]);
     if(style===1||(style===3&&(seated||held)))spectacles(bones[2],female,held);
     const top=part(outfit,formal||(female&&!held)?outfit:null,formal?0xe2eeff:shirt,{side:T.DoubleSide});
@@ -454,10 +513,24 @@
     if(formal&&top.material.map)top.material.onBeforeCompile=shader=>{
       shader.uniforms.jacket={value:new T.Color(shirt)};
       shader.uniforms.trousers={value:new T.Color(pants)};
-      shader.fragmentShader='uniform vec3 jacket, trousers;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+      const cloth='varying vec3 wool;\n';
+      shader.vertexShader=cloth+shader.vertexShader.replace('#include <begin_vertex>',`
+        #include <begin_vertex>
+        wool=position;
+      `);
+      shader.fragmentShader=cloth+'uniform vec3 jacket, trousers;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
         #include <map_fragment>
         vec3 suitColor = vUv.y > .54 ? jacket : trousers;
         diffuseColor.rgb *= mix(.56 + 2.45*suitColor, vec3(1.), smoothstep(.19,.48,diffuseColor.r));
+        float back=(1.-smoothstep(-.085,-.034,wool.z))*smoothstep(.8,.92,wool.y);
+        float seam=1.-smoothstep(.0002,.0025,abs(wool.x));
+        float pitch=wool.x*392.+wool.y*15.;
+        float pinstripe=pow(.5+.5*sin(pitch),12.)*(1.-smoothstep(.65,2.3,fwidth(pitch)));
+        diffuseColor.rgb*=1.+back*(.21*pinstripe-.34*seam);
+      `).replace('#include <tonemapping_fragment>',`
+        float rim=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);
+        gl_FragColor.rgb+=vec3(.051,.059,.07)*rim+vec3(.053,.064,.078)*back*(1.+.5*pinstripe-.48*seam);
+        #include <tonemapping_fragment>
       `);
     };
     if(!formal){
@@ -532,6 +605,11 @@
         // 走近时收在胸前，停步后递出。双手和展示物使用同一个位移。
         const show=actor.userData.present||0;
         hands.position.set(.006*shift,-.086*(1-show)+.009*breath,.082*(show-1));
+        if(tablet){
+          mount.updateMatrix();hands.updateMatrix();
+          tablet.world.multiplyMatrices(mount.matrix,hands.matrix).multiply(tablet.local);
+          tablet.inverse.copy(tablet.world).invert();
+        }
       }
       for(const s of [1,-1]){
         const k=s>0?3:11,sh=k+3;

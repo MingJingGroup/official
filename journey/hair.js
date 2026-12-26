@@ -2,8 +2,8 @@
 (() => {
   'use strict';
   const T=window.THREE;
-  function fringe(head,pivot,near,cache=new Map(),short=false){
-    const key=short?'strands-short':near?'strands-near':'strands';
+  function fringe(head,pivot,near,cache=new Map(),short=false,founder=false){
+    const key=founder?'strands-back':short?'strands-short':near?'strands-near':'strands';
     if(cache.has(key)){
       head.add(cache.get(key).clone());
       return;
@@ -12,7 +12,7 @@
     const divisions=near?38:15;
     const [front,sweep,fly]=[257,108,39];
     const [main,back,temple,fine,crown]=near?[208,88,43,8,45]:[80,39,16,3,0];
-    const strands=short?front+sweep+fly:2*(main+back+temple+fine+crown);
+    const strands=founder?368:short?front+sweep+fly:2*(main+back+temple+fine+crown);
     const size=strands*(divisions+1)*2;
     const pos=new Float32Array(size*3),shade=new Float32Array(size),orientation=new Float32Array(size*3);
     const indices=new (size>=65535?Uint32Array:Uint16Array)(strands*divisions*6);
@@ -49,8 +49,23 @@
         v.copy(w);
       }
     }
-    // 短发从右侧分界向左前弯下，沿耳廓向后收束，梢端使用更细的出丝。
-    if(short){
+    if(founder){
+      // 创始人开场的后脑近景，沿发旋向左右耳和颈部弯下。打散后颈发尾的锯齿边界。
+      for(let i=0;i<strands;i++){
+        const a=(i+rnd())/strands*2-1,b=a*a,d=rand()*3;
+        lock([
+          [14+23*a,1730,1],
+          [7+43*a,1747-14*b+d,-23+28*b],
+          [-2+69*a,1719-7*b+d,-49+32*b+d],
+          [-6+85*a,1672+d,-64+44*b+d],
+          [-3+86*a,1628+d,-61+49*b+d],
+          [71*a,1585+22*b+d,-43+43*b],
+          [65*a,1555+27*b+d,-35+48*b+d],
+          [61*a+d,1537+29*b+rand()*11,-29+46*b+d]
+        ],.38+rnd()*.36,.56+.75*rnd(),.66);
+      }
+    }else if(short){
+      // 短发从右侧分界向左前弯下，沿耳廓向后收束，梢端使用更细的出丝。
       for(let i=0;i<front;i++){
         const a=i/front, lift=1.8*Math.sin(13*a)+Math.sin(32*a)+rand()*1.3;
         lock([
