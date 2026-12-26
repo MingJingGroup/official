@@ -13,9 +13,14 @@
   document.addEventListener('keydown',e=>{
     if(e.key==='Escape'&&bar.classList.contains('open')){toggleMenu(false);menu.focus()}
   });
+  const starts={home:'0',space:'3',digital:'7',mind:'12',education:'23',creative:'21',film:'16',about:'27'};
+  let campId='23';
   function highlight(){
     bar.classList.toggle('solid',scrollY>45);
     const active=links.filter(a=>$(a.hash.slice(1)).getBoundingClientRect().top<innerHeight*.38).pop();
+    const section=active?.hash.slice(1)||'home';
+    const shot=section==='education'?campId:starts[section];
+    $('simple').href=shot==='0'?'./journey/':'./journey/#shot='+shot;
     for(const a of links){
       if(a===active)a.setAttribute('aria-current','location');
       else a.removeAttribute('aria-current');
@@ -25,7 +30,9 @@
   addEventListener('scroll',highlight,{passive:true});
   highlight();
   const slides=[
-    ['A22','南窗阅读区'],['B00','长桌围坐'],['A19','庭院入口'],['A03','窗边书房']
+    ['studio','明境设计','设计工作室'],['lab','明境科技','沉浸体验'],
+    ['tea','明境咨询','咨询空间'],['camp-bridge','明境教育','纸桥实验'],
+    ['writers','明境创意','创作会议'],['film-space','明境影视','星际远航']
   ];
   const path=(id,light='still')=>'./dongmazhai-home/img/'+id+'-'+light+'.webp';
   let index=0,change=0;
@@ -33,10 +40,10 @@
   async function move(delta){
     const version=++change;
     index=(index+delta+slides.length)%slides.length;
-    const [id,place]=slides[index];
+    const [id,department,place]=slides[index];
     const image=new Image();
-    image.alt='原木家宅 · '+place;
-    image.src=path(id);
+    image.alt=department+' · '+place;
+    image.src='./journey/art/'+id+'.jpg';
     try{await image.decode()}catch{
       if(version===change)$('caption').textContent='图片加载失败，请切换重试';
       return;
@@ -48,7 +55,9 @@
     const progress=(index+1)/slides.length*100;
     $('num').textContent=String(index+1).padStart(2,'0');
     document.querySelector('.track').style.setProperty('--progress',progress+'%');
-    $('caption').textContent=image.alt;
+    const name=document.createElement('strong');
+    name.textContent=department;
+    $('caption').replaceChildren(name,' · '+place);
     requestAnimationFrame(()=>requestAnimationFrame(()=>{image.style.opacity=1}));
     setTimeout(()=>last.remove(),670);
   }
@@ -134,11 +143,24 @@
   });
   {
   choices('#frames',(i,label)=>{
-    $('shot').src='./dongmazhai-home/img/'+$('frames').children[i].dataset.src+'.webp';
+    $('shot').src=$('frames').children[i].querySelector('img').src;
     $('shot').alt=label;$('shotNo').textContent=label;
   });
-  const copy=[$('copySample').innerText,'内景　客厅　傍晚\n门锁响了。小满把桌上的书往自己这边挪了挪。\n「爸，今天坐我旁边。」','小时候觉得家里的桌子太长，伸直胳膊也够不到那盘糖醋鱼。后来回家吃饭，鱼总在我手边。'];
-  choices('#editions',i=>{$('copySample').textContent=copy[i]});
+  const copy=[
+    $('copySample').innerText,
+    '内景　客厅　傍晚\n门锁响了。小满把桌上的书往自己这边挪了挪。\n「爸，今天坐我旁边。」',
+    '小时候觉得家里的桌子太长，伸直胳膊也够不到那盘糖醋鱼。后来回家吃饭，鱼总在我手边。',
+    '傍晚的社区书店\n先借一张长桌，约街坊带一本书来聊聊。散场前请每个人写下想读的下一本书，试着约定下次见面的时间。\n再看大家愿不愿意回来，哪些书值得上架。'
+  ];
+  const defaultTopic=$('sampleTopic').textContent;
+  choices('#editions',i=>{
+    const idea=$('ideaTab').getAttribute('aria-pressed')==='true';
+    $('sampleTopic').textContent=idea?'创业想法示例　/　社区书店':defaultTopic;
+    $('copySample').textContent=copy[i];
+    starts.creative=idea?'22b':'21';
+    if(idea||location.hash==='#creative-idea')history.replaceState(null,'',idea?'#creative-idea':'#creative');
+    highlight();
+  });
   // 从服务项确定板块，切换服务时不带走其他板块的描述与同意状态。
   const topics={
     '室内外设计':['design','房屋类型、面积、现状，想先解决什么问题？'],
@@ -146,18 +168,20 @@
     '疗愈小游戏':['tech','想做什么玩法？计划在哪个平台发布？'],
     '心理测评':['consult','想了解哪些测评或报告？请先简单描述服务需求。'],
     '命理、五行与风水':['consult','想了解居住布局、五行意象还是传统文化？请暂时不要填写生辰。'],
-    '视频制作':['film','视频用途、时长、发布平台、现有素材与交付时间。'],
-    '写作与剧本':['creative','想写什么主题？说说读者、体裁、篇幅和预期时间。']
+    '写作与剧本':['creative','想写什么，或想做一门怎样的生意？聊聊你的读者、顾客或创业想法。'],
+    '视频制作':['film','视频用途、时长、发布平台、现有素材与交付时间。']
   };
   const dialog=$('consult'),form=$('enquiry'),select=$('service'),brief=$('brief');
   const drafts=new Map();
   let topic='',sending=false,last=null;
-  for(const title of Object.keys(topics))select.add(new Option(title,title));
+  // 对外展示新的业务范围，提交时仍传原有服务名。
+  const topicLabel=title=>title==='写作与剧本'?'写作、剧本与创业想法':title;
+  for(const title of Object.keys(topics))select.add(new Option(topicLabel(title),title));
   function change(title){
     if(topic)drafts.set(topic,brief.value);
     topic=select.value=title;
     const [mod,hint]=topics[title];
-    $('topic').textContent=title;
+    $('topic').textContent=topicLabel(title);
     $('channel').textContent=(window.Mingjing?.modules[mod]||'明境')+'　/　在线咨询';
     $('toStudio').hidden=mod!=='design';
     $('sendError').textContent='';$('agree').checked=false;
@@ -170,6 +194,65 @@
     change(button.dataset.topic);
     dialog.showModal();dialog.scrollTop=0;
   };
+  // 简约风的服务入口直接复用此处的咨询表单，只有访客提交时才发送。
+  const inquiry={design:'室内外设计',tech:'IT 服务',consult:'心理测评',tradition:'命理、五行与风水',film:'视频制作',creative:'写作与剧本'};
+  const camp=window.MingjingCamp;
+  const tabs=camp.map((item,i)=>{
+    const button=document.createElement('button');
+    button.textContent=item.label;
+    button.setAttribute('aria-controls','campCopy');
+    button.onclick=()=>showCamp(i,true);
+    $('campChoices').append(button);
+    return button;
+  });
+  function showCamp(i,remember){
+    const item=camp[i];
+    campId=item.id;
+    tabs.forEach((button,n)=>button.setAttribute('aria-pressed',String(n===i)));
+    $('campTitle').textContent=i?item.title:'从一张自习清单开始';
+    $('campDescription').textContent=item.detail;
+    $('campLabel').textContent='0'+(i+1)+'　'+item.label;
+    const photo=$('campImage');
+    photo.alt=item.alt;
+    photo.onload=()=>{
+      if(remember&&!matchMedia('(prefers-reduced-motion: reduce)').matches)
+        photo.animate([{opacity:.4},{opacity:1}],{duration:420,easing:'ease-out'});
+    };
+    photo.src='./journey/art/'+item.img+'.jpg';
+    if(remember){
+      history.replaceState(null,'','#education-'+item.id);
+      if(!matchMedia('(prefers-reduced-motion: reduce)').matches)
+        $('campCopy').animate([{opacity:.15,transform:'translateY(5px)'},{opacity:1,transform:'none'}],{duration:310});
+    }
+    highlight();
+  }
+  function deepLink(){
+    const hash=location.hash.slice(1);
+    if(hash==='creative-idea'){
+      $('ideaTab').click();
+      document.querySelector('.manuscript').scrollIntoView({behavior:'instant',block:'center'});
+      highlight();
+      return;
+    }
+    const activity=camp.findIndex(item=>hash==='education-'+item.id);
+    if(activity!==-1){
+      showCamp(activity,false);
+      $('education').scrollIntoView({behavior:'instant'});
+      highlight();
+    }
+    const key=new URLSearchParams(hash).get('ask');
+    if(Object.hasOwn(inquiry,key)){
+      const ask=Array.from(document.querySelectorAll('.ask')).find(b=>b.dataset.topic===inquiry[key]);
+      if(!ask)return;
+      const section=ask.closest('section[id]');
+      history.replaceState(null,'','#'+section.id);
+      section.scrollIntoView({behavior:'instant'});
+      ask.click();
+    }
+  }
+  showCamp(0,false);
+  addEventListener('hashchange',deepLink);
+  deepLink();
   form.onsubmit=async event=>{
     event.preventDefault();
     if(sending)return;

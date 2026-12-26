@@ -1,0 +1,19 @@
+/* 两种风格共用部门标题色和品牌图形。 */
+:root{--department-gold:#ffda89;--department-bronze:#905015}
+.brand svg,.logo svg{--mark-sun:#ffcb66;color:#fff9e8;filter:drop-shadow(0 1px 4px #0b1e2166)}
+:is(.solid,.open) .logo svg{--mark-sun:#bf721a;color:#143e34;filter:none}
+/* 两种布局共用入场过渡，保留浏览器原生链接和历史记录。 */
+@media(prefers-reduced-motion:no-preference){
+  html.view-enter:after{content:'';position:fixed;inset:0;pointer-events:none;z-index:100;background:#112826;animation:view-arrive .52s cubic-bezier(.33,.04,.32,1) both}
+  @keyframes view-arrive{from{opacity:1}to{opacity:0}}
+}
+.view-switch{display:inline-flex;align-items:center;flex:none;gap:2px;padding:3px;border-radius:32px;border:1px solid #fff6;background:#0b201d66;color:white;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.view-switch>*{white-space:nowrap;display:block;border-radius:30px;padding:0 14px;font-size:13px;letter-spacing:.04em;line-height:34px}
+.view-switch a:hover{background:#ffffff25}
+.view-switch [aria-current]{color:#16382f;background:#fff0d1;font-weight:600}
+.solid .view-switch,.open .view-switch{background:#eaece3;color:#183c31;border-color:#183c3126}
+.solid .view-switch [aria-current],.open .view-switch [aria-current]{color:white;background:#183c31}
+@media(max-width:650px){
+  .view-switch>*{padding:0 10px;font-size:12px;line-height:29px}
+}
+@media(max-width:360px){.view-switch>*{padding-inline:7px}}

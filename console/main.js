@@ -2,7 +2,14 @@
 (()=>{
   const $=id=>document.getElementById(id);
   const labels={new:'待跟进',working:'跟进中',done:'已完成',archived:'已归档'};
-  const divisions=Object.keys(Mingjing.modules),drawer=$('drawer');
+  const drawer=$('drawer');
+  const departments=['design','tech','consult','education','creative','film'];
+  // 收件接口按固定顺序返回五个计数，末项是待跟进。官网展示顺序与它无关。
+  const countOrder=['design','tech','consult','film','creative'];
+  const counters=new Map();
+  const departmentName=code=>code==='education'?'明境教育':Mingjing.modules[code];
+  const topicLabel=topic=>topic==='写作与剧本'?'写作、剧本与创业想法':topic;
+  if(['localhost','127.0.0.1','[::1]'].includes(location.hostname))$('localNotice').hidden=false;
   const receipt=id=>id.slice(-10).toUpperCase();
   const timestamp=t=>new Date(t).toLocaleString('zh-CN',{hour12:false,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'});
   const element=(tag,text)=>{const el=document.createElement(tag);el.textContent=text;return el};
@@ -96,7 +103,7 @@
     $('board').hidden=$('logout').hidden=true;$('gate').hidden=false;
     $('rows').replaceChildren();$('loginErr').textContent='';
     for(const key of ['total','pending','page','feedback'])$(key).textContent='';
-    for(const el of $('modules').querySelectorAll('b'))el.textContent='';
+    for(const counter of counters.values())counter.textContent='';
   }
   $('logout').onclick=logout;
   window.addEventListener('pagehide',logout);
@@ -121,12 +128,24 @@
   for(const [id,title] of Object.entries(labels)){
     $('stage').add(new Option(title,id));$('state').add(new Option(title,id));
   }
-  for(const [i,code] of divisions.entries()){
-    const btn=element('button','');
-    btn.dataset.module=code;
-    btn.append(element('small','0'+(i+1)),element('span',Mingjing.modules[code]),element('b',''));
-    btn.onclick=()=>{module=module===code?'':code;offset=0;refresh()};
-    $('modules').append(btn);
+  for(const [i,code] of departments.entries()){
+    const name=departmentName(code);
+    $('departmentNames').append(element('span',name.slice(2)));
+    const card=element(code==='education'?'a':'button','');
+    card.append(element('small','0'+(i+1)),element('span',name));
+    if(code==='education'){
+      // 教育没有线上收件，另开官网页，保持控制台会话及当前筛选。
+      card.href='../#education';card.target='_blank';card.rel='noopener noreferrer';
+      card.setAttribute('aria-label','明境教育，查看官网电话、微信和邮件联系渠道（新窗口）');
+      card.append(element('em','电话 · 微信 · 邮件 ↗'));
+    }else{
+      const counter=element('b','');
+      counters.set(code,counter);
+      card.dataset.module=code;
+      card.append(counter);
+      card.onclick=()=>{module=module===code?'':code;offset=0;refresh()};
+    }
+    $('modules').append(card);
   }
   $('all').onclick=()=>{module='';offset=0;refresh()};
   $('stage').onchange=()=>{offset=0;refresh()};
@@ -140,20 +159,22 @@
     $('prev').disabled=$('next').disabled=true;$('page').textContent='';
     $('heading').textContent=Mingjing.modules[module]||'全部收件';
     $('all').setAttribute('aria-pressed',String(!module));
-    for(const btn of $('modules').children)btn.setAttribute('aria-pressed',String(module===btn.dataset.module));
+    for(const btn of $('modules').querySelectorAll('button'))btn.setAttribute('aria-pressed',String(module===btn.dataset.module));
     try{
       const data=await Mingjing.call({action:'list',admin,module,stage:$('stage').value,offset});
       if(ticket!==serial)return;
-      if(!Array.isArray(data.rows)||!Array.isArray(data.counts))throw Error('服务响应异常，请刷新重试。');
+      if(!Array.isArray(data.rows)||!Array.isArray(data.counts)||data.counts.length!==countOrder.length+1||
+         !data.counts.every(n=>Number.isSafeInteger(n)&&n>=0))throw Error('服务响应异常，请刷新重试。');
       if(!data.rows.length&&offset){offset=0;return refresh(notice)}
       $('loginErr').textContent='';$('gate').hidden=true;$('logout').hidden=$('board').hidden=false;
       $('scope').textContent=({active:'未归档',archived:'已归档'})[$('stage').value]||'累计收件';
-      $('total').textContent=data.counts.slice(0,5).reduce((a,b)=>a+b,0);
-      $('pending').textContent=data.counts[5];
-      divisions.forEach((_,i)=>{$('modules').children[i].lastChild.textContent=data.counts[i]});
+      const counts=data.counts.slice(0,countOrder.length);
+      $('total').textContent=counts.reduce((a,b)=>a+b,0);
+      $('pending').textContent=data.counts[countOrder.length];
+      countOrder.forEach((code,i)=>{counters.get(code).textContent=counts[i]});
       for(const row of data.rows){
         const b=element('button','');b.className='record';
-        const subject=element('span',row.topic);
+        const subject=element('span',topicLabel(row.topic));
         subject.append(element('small',receipt(row.id)+(row.size?'　·　ZIP':'')));
         const badge=element('span',labels[row.stage]);badge.className='badge '+row.stage;
         b.append(element('span',timestamp(row.created)),element('span',Mingjing.modules[row.module]),subject,
@@ -179,7 +200,7 @@
       if(view!==ticket||!drawer.open)return;
       detail=row;
       $('section').textContent=Mingjing.modules[row.module]+'　/　'+receipt(id);
-      $('title').textContent=row.topic;$('meta').textContent=timestamp(row.created);
+      $('title').textContent=topicLabel(row.topic);$('meta').textContent=timestamp(row.created);
       $('who').textContent=row.name||'未留称呼';$('phone').textContent=row.phone||'—';$('wx').textContent=row.wechat||'—';
       $('message').textContent=row.message||'详见住宅需求包。';
       $('note').value=row.note;$('state').value=row.stage;$('attachment').hidden=!row.size;
