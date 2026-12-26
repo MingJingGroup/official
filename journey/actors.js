@@ -221,6 +221,9 @@
               float blend=reach*smoothstep(-.035,.004,local.z);
               local.yz=mix(local.yz,finger+vec2(-.026,.024),blend);
               local.y-=.011*reach*smoothstep(-.01,.019,local.y);
+              float fingers=blend*(1.-smoothstep(.187,.214,abs(local.x)));
+              local.y=mix(local.y,-.031+(local.y+.031)*.72,fingers);
+              local.x+=sign(local.x)*max(.193-abs(local.x),0.)*.30*fingers;
               float gap=.012-.037*smoothstep(.193,.21,abs(local.x));
               local.z=mix(local.z,max(local.z,gap),1.-smoothstep(1.003,1.023,position.y));
             }
@@ -232,6 +235,7 @@
       shader.vertexShader=shared+'attribute vec4 expression;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
         #include <begin_vertex>
         localFace=expression;
+        #ifndef MJ_FACE_RIG
         float opening=expression.y-.0027*pow(abs(abs(expression.x)-31.),2.);
         float upper=smoothstep(-.97,1.25,opening);
         float gate=mood.x*expression.w;
@@ -253,12 +257,13 @@
             (.00105+.00036*side)*exp(-dot(arch,arch)));
         // 实验室助手观察设备时，更专注地扬起一侧眉梢，略微收起微笑。
         transformed.y+=attentive*front*(.00189-.00076*side)*exp(-dot(arch,arch));
+        #endif
       `);
       shader.fragmentShader=shared+shader.fragmentShader;
       if(kind==='lash'){
         shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
           #include <map_fragment>
-          diffuseColor.a*=mix(.09,1.,smoothstep(-4.,.9,localFace.y));
+          diffuseColor.a*=mix(.08,1.34,smoothstep(-4.,1.,localFace.y));
         `);
         return;
       }
@@ -266,23 +271,30 @@
         shader.vertexShader=shared+'attribute vec4 expression;\n'+T.ShaderLib.standard.vertexShader.replace(
           '#include <begin_vertex>','#include <begin_vertex>\n localFace=expression;');
         shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
-          vec2 d=localFace.xy-vec2(sign(localFace.x)*30.75,1.32)-mood.yz;
+          vec2 d=localFace.xy-vec2(sign(localFace.x)*(31.1+.72*attentive),1.12)-mood.yz;
           float r=length(d), angle=atan(d.y,d.x);
-          float spoke=.5+.26*sin(angle*48.+sin(r*4.))+.21*cos(angle*81.-r*.58);
-          vec3 iris=mix(vec3(.12,.089,.066),vec3(.322,.193,.12),spoke);
-          iris*=clamp(.76-.048*d.y,.4,1.)*mix(vec3(1.),vec3(.87,1.18,1.27),attentive);
-          iris=mix(vec3(.038,.031,.035),iris,smoothstep(2.76,3.23,r));
-          iris*=1.-.56*smoothstep(5.25,6.30,r);
-          vec3 white=vec3(.54,.486,.458)*mix(.60,1.,smoothstep(0.,4.,5.-abs(localFace.y)));
-          float lid=1.-.46*smoothstep(.3,4.1,localFace.y+mood.x*5.);
-          diffuseColor.rgb=mix(iris,white,smoothstep(6.22,7.04,r))*lid;
+          // 缩小到全身景时抑制放射纹，保留虹膜暗缘和角膜反射。
+          float radial=sin(angle*28.+sin(r*3.))+.7*cos(angle*49.-r*.58);
+          float detail=1.-smoothstep(.36,1.5,length(fwidth(d)));
+          vec3 iris=vec3(.19,.125,.081)*(.87+.17*detail*radial);
+          iris*=clamp(.88-.059*d.y,.45,1.22)*mix(vec3(1.),vec3(.92,1.1,1.18),attentive);
+          iris=mix(vec3(.025,.019,.022),iris,smoothstep(2.46,3.01,r));
+          iris*=1.-.5*smoothstep(4.73,5.86,r);
+          vec3 white=mix(vec3(.394,.32,.295),vec3(.626,.573,.529),1.-smoothstep(6.4,11.8,r));
+          float lid=1.-.45*smoothstep(.2,4.1,localFace.y+mood.x*5.);
+          diffuseColor.rgb=mix(iris,white,smoothstep(5.48,6.39,r))*lid;
           diffuseColor.a=1.;
         `).replace('#include <tonemapping_fragment>',`
-          float specDot=1.-smoothstep(.25,1.10,length(d-vec2(-1.85,1.48)));
-          specDot+=.45*(1.-smoothstep(.14,.61,length(d-vec2(-.64,1.49))));
-          specDot+=.19*(1.-smoothstep(.12,.83,length(d-vec2(2.23,-1.8))));
-          float crescent=smoothstep(.0,2.5,-d.y)*exp(-pow(abs((r-4.89)/1.52),2.));
-          gl_FragColor.rgb+=diffuseColor.rgb*.14+vec3(.9,.89,.84)*specDot+vec3(.083,.047,.024)*crescent;
+          // 窗格高光随观察方向在眼球曲面上移动，眼睑闭合时由蒙皮遮挡。
+          vec2 shine=d-.8*normal.xy;
+          vec2 pane=abs(shine-vec2(-1.84,1.29));
+          float specDot=1.-smoothstep(.22,1.1,mix(length(pane),max(pane.x,pane.y*1.4),.61));
+          specDot+=.48*(1.-smoothstep(.08,.69,length(shine-vec2(-.38,1.27))));
+          specDot+=.27*(1.-smoothstep(.12,.72,length(shine-vec2(2.23,-1.8))));
+          float crescent=smoothstep(.0,2.5,-d.y)*exp(-pow(abs((r-4.72)/1.36),2.));
+          float sky=smoothstep(-2.4,2.5,shine.y)*(1.-smoothstep(3.5,6.,r));
+          gl_FragColor.rgb+=diffuseColor.rgb*.16+vec3(.104,.113,.146)*sky+
+            vec3(1.,.98,.94)*specDot+vec3(.095,.056,.031)*crescent;
           #include <tonemapping_fragment>
         `);
       }else{
@@ -300,11 +312,13 @@
           // 眉弓与上睑的接触阴影按局部坐标绘制，发丝方向顺着眉峰变化。
           float u=clamp((p.x-9.)/46.,0.,1.);
           float browY=15.+4.2*sin(u*2.78)-1.2*u+.9*sin(u*5.)+attentive*(5.*u-1.7);
-          float feather=sin(4.5*(p.x-(.36+u*.88)*p.y)+sin(p.y*2.7));
-          float width=2.81-1.62*u;
+          float hairs=p.x-(.18+u*1.33)*(p.y-browY);
+          float feather=(.69*sin(5.2*hairs+sin(3.*hairs))+.31*cos(7.46*hairs))*
+            (1.-smoothstep(.31,1.74,fwidth(p.x)));
+          float width=3.52-2.44*u;
           float aa=clamp(fwidth(p.y)*.64,.5,3.);
-          float brow=(1.-smoothstep(width-aa,width+aa,abs(p.y-browY+.25*feather)));
-          brow*=smoothstep(8.,17.,p.x)*(1.-smoothstep(36.,51.,p.x))*front;
+          float brow=1.-smoothstep(width*.56-aa,width*1.3+aa,abs(p.y-browY+.55*feather));
+          brow*=smoothstep(6.,21.,p.x)*(1.-smoothstep(34.,51.,p.x))*front;
           float shadeEye=exp(-pow(abs((p.y-4.)/5.6),2.)-pow(abs((p.x-31.)/16.),4.))*front;
           // 低频肤色和毛孔分开处理，保留鼻唇与眼周原始的色差。
           vec3 skinTone=vec3(.697,.507,.436);
@@ -320,7 +334,7 @@
           diffuseColor.rgb=mix(diffuseColor.rgb,skinTone,.29*smoothstep(-97.,-25.,localFace.z)*(1.-max(socket,lips)));
           diffuseColor.rgb*=vec3(.976,.999,1.042)+blush*vec3(.062,-.036,-.021)+lips*vec3(.023,-.08,-.035);
           diffuseColor.rgb*=1.-.21*shadeEye;
-          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.073,.047,.039),brow*(.79+.07*feather));
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.094,.064,.056),brow*(.73+.13*feather));
           #ifdef MJ_PORTRAIT
             // 绑定姿态的瞳距、鼻尖、嘴角标定到参考图。排除眼球、发际和耳侧，背面从不投影。
             vec2 lipDist=p*vec2(.026,.047)+vec2(0.,3.24);
@@ -329,14 +343,34 @@
             vec2 px=vec2(754.25+offX-.146*p.y+.19*max(localFace.z-21.,0.),
                          206.5-.12*offX-p.y*(1.22+.14*smoothstep(0.,18.,p.y)));
             vec3 sampleTone=texture2D(skinSource,(px-vec2(630.,352.))/vec2(256.,-256.)).rgb;
-            float excludeEye=smoothstep(.85,1.26,length((p-vec2(31.,0.))/vec2(16.6,6.9)));
+            float excludeEye=smoothstep(.91,1.76,length((p-vec2(31.,-2.))/vec2(16.6,8.3)));
             float zone=front*smoothstep(-111.,-87.,p.y)*(1.-smoothstep(46.,67.,p.y));
             zone*=1.-smoothstep(37.,56.,p.x+max(0.,p.y-8.)*.28+perioral*11.);
             // 去掉美术分镜的侧光倾向，保留局部肤色变化与小范围阴影。
             vec3 tint=sampleTone*vec3(1.09,1.14,1.19)+vec3(.045,.034,.028);
             tint+=vec3(.102,.074,.051)*clamp(-localFace.x/38.,-1.,1.);
             tint*=mix(vec3(1.),vec3(.97,.92,.96),attentive);
-            diffuseColor.rgb=mix(diffuseColor.rgb,tint,skinMix*zone*excludeEye*(.86-.22*attentive));
+            // 口裂由唇颌形变控制，排除分镜中的静态合唇线。保留原有唇面颗粒和鼻唇沟。
+            float rich=exp(-pow(abs((p.y-browY)/7.),2.));
+            float intensity=mix(.799,.91,rich)-.14*attentive;
+            float line=1.-smoothstep(.7,3.6,abs(p.y+68.4-.11*p.x));
+            intensity*=1.-.86*line*(1.-smoothstep(17.,24.,p.x));
+            diffuseColor.rgb=mix(diffuseColor.rgb,tint,skinMix*zone*excludeEye*intensity);
+            vec2 bag=(p-vec2(31.,-10.5))/vec2(15.,7.);
+            float underEye=exp(-dot(bag,bag))*front;
+            diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.801,.608,.529),.19*underEye);
+            // 眼睑局部坐标随蒙皮变形，眼线由睫毛根部向外眦收尖。
+            float lidEdge=5.06-.031*(p.x-33.)*(p.x-33.);
+            lidEdge=mix(lidEdge,1.39+.19*(p.x-44.),smoothstep(42.,45.,p.x));
+            float tail=smoothstep(18.,32.,p.x)*(1.-smoothstep(42.,48.,p.x));
+            float liner=1.-smoothstep(.23,.85+aa,abs(p.y-lidEdge));
+            diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.069,.037,.03),.71*liner*tail*front);
+            // 上唇暗面与下唇湿润的反光在说话时分别随两个唇缘走。
+            float lipY=p.y+70.46-.183*p.x;
+            float lowerLip=exp(-pow(abs(lipY+4.)/2.72,2.))*lips;
+            float upperLip=exp(-pow(abs(lipY-2.)/3.1,2.))*lips;
+            float textureLip=sin(p.x*3.1+sin(p.x*2.8)+p.y*.29);
+            diffuseColor.rgb*=1.-.13*upperLip-.073*lowerLip*textureLip;
           #endif
           #ifdef USE_MAP
             vec3 grain=fract(vec3(vUv.xyx)*vec3(4763.7,7937.3,1235.1));
@@ -349,7 +383,7 @@
             vec2 bridge=p*vec2(.069,.031)+vec2(0.,.94);
             float gloss=dot(bridge,bridge);
             // 鼻梁与唇缘在转头时捕捉高光，避免整张脸呈现相同的反射强度。
-            roughnessFactor-=.156*front*exp(-gloss)+.187*lips+.049*blush;
+            roughnessFactor-=.092*front*exp(-gloss)+.118*lips+.074*lowerLip+.057*blush;
             diffuseColor.rgb*=vec3(1.)+vec3(.034,-.006,-.002)*blush+vec3(.061,-.039,-.022)*lips;
           #endif
         `).replace('#include <tonemapping_fragment>',`
@@ -357,9 +391,24 @@
           float rim=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);
           colour+=diffuseColor.rgb*vec3(.226,.227,.211)*(1.-smoothstep(.08,.66,colour.r));
           colour+=rim*vec3(.082,.049,.037);
+          #ifdef MJ_PORTRAIT
+            // 受光侧的暖色向阴面过渡，抑制阴影区域过重的褐色感。
+            float soft=smoothstep(-56.,11.,localFace.z)*(1.-smoothstep(.24,.89,colour.r));
+            colour+=diffuseColor.rgb*vec3(.059,.068,.082)*soft;
+            colour+=vec3(.024,.02,.018)*underEye;
+            colour+=vec3(.072,.046,.038)*lowerLip*(.81+.19*textureLip);
+            // 额角的短发遮光柔和，眉峰外侧保留细发之间的肤色。
+            float center=64.-.011*p.x*p.x-.008*pow(max(0.,p.x-38.),2.);
+            float swept=43.+.36*localFace.x-.003*pow(max(0.,-localFace.x),2.)
+                         -1.65*max(0.,localFace.x-43.);
+            float hairline=mix(center,swept,attentive);
+            float scalp=smoothstep(-44.,-7.,localFace.z)*smoothstep(-26.,9.,p.y);
+            colour*=1.-scalp*(.17*smoothstep(hairline-15.,hairline+4.,p.y)+
+              .63*smoothstep(hairline-3.,hairline+8.,p.y));
+          #endif
           // 接触线在嘴角处弯曲。压低合唇边缘逆光时漏出的亮线。
-          float seam=1.-smoothstep(.21,1.98,abs(p.y+70.55-.223*p.x));
-          seam*=front*(1.-smoothstep(20.,26.,p.x))*(1.-smoothstep(21.,24.,localFace.z));
+          float seam=1.-smoothstep(.21,1.52,abs(p.y+70.46-.183*p.x));
+          seam*=front*(1.-smoothstep(22.,27.,p.x))*(1.-smoothstep(21.,24.,localFace.z));
           colour=mix(colour,min(colour,vec3(.291,.152,.135)),.83*seam);
           gl_FragColor.rgb=colour-max(colour-vec3(.72,.62,.58),vec3(0.))*.38;
           #include <tonemapping_fragment>
@@ -369,6 +418,29 @@
   }
 
   // 薄衬衫，缝线和面料高低起伏随蒙皮运动。仅近景使用导数法线，无附加通道或贴图。
+  // 近景上衣下保留原生翻领，去掉与立领互相穿插的两片装饰领，颈后沿向衣内收。
+  function adjustCollar(g,skin){
+    if(skin.userData.mjCollar)return;
+    if(g.index&&g.attributes.position.count===16678){
+      const index=g.index.array, clean=[];
+      for(let i=0;i<index.length;i+=3){
+        if(index[i]>=15824&&index[i]<16198)continue;
+        clean.push(index[i],index[i+1],index[i+2]);
+      }
+      g.setIndex(clean);
+    }
+    const p=skin.attributes.position;
+    for(let i=0;i<p.count;i++){
+      const x=p.getX(i),y=p.getY(i),z=p.getZ(i);
+      if(y<1.40||y>1.50||Math.abs(x)<.041||z>.032)continue;
+      const f=Math.exp(-(((Math.abs(x)-.082)/.023)**2+((y-1.456)/.029)**2+((z+.01)/.044)**2));
+      p.setXYZ(i,x*(1.-.12*f),y-.012*f,z+.003*f);
+    }
+    p.needsUpdate=true;
+    skin.computeVertexNormals();
+    skin.userData.mjCollar=true;
+  }
+
   function shirtFabric(shader){
     const varying='varying vec3 tailoring;\n';
     shader.vertexShader=varying+shader.vertexShader.replace('#include <begin_vertex>',`
@@ -484,13 +556,22 @@
     const eyes=part('high-poly',null,0xf7ece4,{roughness:.312});
     expression(eyes.material,'iris',signals,false,headset);
     if(held&&female){
-      // 合唇的缝隙很窄，仍可能透出被照亮的颈部。在口腔内补一片暗面随头骨移动。
-      const palate=new T.Mesh(new T.PlaneGeometry(.061,.026),new T.MeshBasicMaterial({color:0x441f1e}));
-      palate.position.set(0,1.561,.108).sub(rest[2]);
+      // 贴合唇弓，在两侧沿内颊后退并抬高。侧面看张口、微笑时，暗面也能盖住口角。
+      const arch=new T.PlaneGeometry(.068,.022,16,2);
+      const points=arch.attributes.position;
+      for(let i=0;i<points.count;i++){
+        const x=points.getX(i),y=points.getY(i),curve=(x/.034)**2;
+        points.setXYZ(i,x,y*(1-.48*curve*curve)+.0045*curve,-.0148*curve);
+      }
+      const palate=new T.Mesh(arch,new T.MeshBasicMaterial({color:0x421f1d}));
+      // 两套脸型的口裂宽度和中心高度不同。
+      palate.scale.x=headset?1.13:1;
+      palate.position.set(0,headset?1.557:1.562,.119).sub(rest[2]);
       bones[2].add(palate);
     }
+    let lashes;
     if(images.eyelashes01){
-      const lashes=part('eyelashes01','eyelashes01',0x362721,{side:T.DoubleSide,transparent:true,opacity:.56,depthWrite:false});
+      lashes=part('eyelashes01','eyelashes01',0x362721,{side:T.DoubleSide,transparent:true,opacity:.56,depthWrite:false});
       expression(lashes.material,'lash',signals);
     }
     part(wig,wig,new T.Color(hair).multiplyScalar(1.46),{side:T.DoubleSide,alphaTest:.27,roughness:.73});
@@ -501,7 +582,10 @@
     if(female&&held)window.MJHair?.earrings(bones[2],rest[2]);
     if(style===1||(style===3&&(seated||held)))spectacles(bones[2],female,held);
     const top=part(outfit,formal||(female&&!held)?outfit:null,formal?0xe2eeff:shirt,{side:T.DoubleSide});
-    if(female&&held)top.material.onBeforeCompile=shirtFabric;
+    if(female&&held){
+      adjustCollar(top.geometry,skin.geometry);
+      top.material.onBeforeCompile=shirtFabric;
+    }
     else if(female&&top.material.map)top.material.onBeforeCompile=shader=>{
       shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',
         `vec3 weave = texture2D(map, vUv).rgb;
@@ -541,8 +625,10 @@
           diffuseColor.rgb*=.31+dot(fibres,vec3(.49,.84,.33));`);
       };
     }
+    const perform=held&&female?window.MJFace?.bind(skin,eyes,lashes,headset):null;
     part('shoes03','shoes03',0x595457);
     K.shadow(actor,0,0,0,.79,.52,.58);
+    const contacts=held||pose==='walk' ? [1,-1].map(()=>K.shadow(actor,0,0,0,.19,.35,.43)) : null;
     const size=height/1.76;
     actor.position.set(x,y,z);
     actor.rotation.y=yaw;
@@ -572,27 +658,47 @@
       point(i+1,mid,tip);
       bones[i+2].position.copy(tip);
     }
-    let clock=0,walkPhase=0,walkWeight=0;
-    function step(phase,amplitude=1){
-      walkPhase=phase;walkWeight=amplitude;
+    const {beat,eyes:eyeCues}=window.MJActing;
+    const pivot=held?V(0,headset?1.2:1.18,headset?.405:.39):null;
+    const gripRotation=new T.Quaternion();
+    const easeArm=x=>T.MathUtils.smoothstep(x,0,1);
+    function step(clock){
       const t=clock+offsetTime;
-      const breath=Math.sin(1.27*t)+.19*Math.sin(2.52*t);
-      const speaking=pose==='explain';
-      const gesture=speaking?Math.sin(1.53*t)*(.53+.47*Math.sin(.864*t)):0;
+      const breath=.76*Math.sin(1.38*t)+.24*Math.sin(2.31*t-.3);
+      const talk=(clock+offsetTime*2.7)%8.8;
+      const gesture=pose==='explain'?beat(talk,.1,.85,1.83,2.2)-.74*beat(talk,3,3.93,4.72,5.61)+
+        .53*beat(talk,6.52,6.91,7.21,8.2):0;
       const attention=.5+.5*Math.sin(.822*t);
-      const a=seated?0:T.MathUtils.clamp(amplitude,0,1);
-      const stride=a*Math.sin(phase);
+      const gait=actor.userData.stride, act=actor.userData.discussion, cue=actor.userData.acting;
+      const stride=gait?gait.twist*1.98:0, sway=gait?gait.sway:0;
+      const shift=beat(talk,.37,1.48,3.8,4.91)-.73*beat(talk,5.3,6.24,7.36,8.52);
+      const settle=cue?cue.look*(.026-.047*cue.transfer)*cue.approach:0;
       const hip=bones[0];
-      hip.position.y=seated?.53:rest[0].y-.009-.035*stride*stride;
-      hip.rotation.y=-stride*.055;
+      hip.position.x=settle+sway*.027;
+      hip.position.y=seated?.53:rest[0].y-(gait?.sink||0)-.012;
+      hip.rotation.set(0,-stride*.092,sway*.034+settle*.69,'YXZ');
+      // 先从两脚的支撑高度反推骨盆上限，伸膝时鞋底不会被腿长限制带离脚印。
+      if(gait)for(const side of [1,-1]){
+        const k=side>0?3:11,foot=gait[side];
+        const socket=diff(rest[k],rest[0]).applyQuaternion(hip.quaternion);
+        const length=rest[k+1].distanceTo(rest[k])+rest[k+2].distanceTo(rest[k+1])-.0015;
+        const dx=hip.position.x+socket.x-foot.x,dz=socket.z-foot.z;
+        const ceiling=rest[k+2].y+foot.y+Math.sqrt(Math.max(0,length*length-dx*dx-dz*dz))-socket.y;
+        hip.position.y=Math.min(hip.position.y,ceiling);
+        const contact=contacts?.[side>0?0:1];
+        if(contact){
+          contact.position.set(foot.x,.004,foot.z+.04);
+          contact.rotation.set(-Math.PI/2,foot.yaw,0,'YXZ');
+          contact.material.opacity=.43*(1-Math.min(1,foot.y*12));
+        }
+      }
       const torso=bones[1];
-      // 将支撑脚的重心变化传到双肩、手腕和展示物，不让手指与道具各自漂移。
-      const shift=Math.sin(.793*t)+.28*Math.sin(1.58*t+.73);
-      const glance=actor.userData.glance||0,act=actor.userData.discussion;
-      const lean=act?act.lean:pose==='work'?.117:seated?.031:held?.014+.042*glance:.025*a;
-      torso.rotation.set(lean+.011*breath+.016*gesture,
-        .069*stride+.023*gesture+(act?act.turn:shift*(held?.055:seated?.079:.023)),
-        (held?.027:.013)*shift+(act?.tilt||0),'YXZ');
+      const lean=act?act.lean:pose==='work' ? .117 : seated ? .031 :
+        cue ? .004+.038*cue.glance+.018*cue.nod : .035*(gait?.speed||0);
+      const turn=cue?cue.approach*cue.look*.105+cue.lead*.082:act?act.turn:shift*(seated?.035:.019);
+      torso.rotation.set(lean+.007*breath+.016*gesture,
+        (held?.046:.108)*stride+.023*gesture+turn,
+        .019*sway+.008*shift+(cue?.tilt||0)*.69+(act?.tilt||0),'YXZ');
       const offset=diff(hip.position,rest[0]);
       torso.position.copy(rest[1]).add(offset);
       torso.position.y+=breath*.0031;
@@ -602,9 +708,17 @@
       mount.position.copy(follow(V(0,0,0)));
       mount.quaternion.copy(torso.quaternion);
       if(held){
-        // 走近时收在胸前，停步后递出。双手和展示物使用同一个位移。
-        const show=actor.userData.present||0;
-        hands.position.set(.006*shift,-.086*(1-show)+.009*breath,.082*(show-1));
+        // 以物体中心为支点调节展示角度。先抬手再伸肘，两只手腕与道具共享刚体变换。
+        const {show,look,nod,glance,offer,transfer}=cue||{show:0,look:1,nod:0,glance:0,offer:0,transfer:0};
+        const lift=easeArm(show*1.57),push=easeArm((show-.13)*1.15);
+        hands.rotation.set(-.31*(1-lift)-.162*glance+.053*nod+.018*breath,
+          look*(.124*push-.172*(1-lift)-.055*transfer),
+          look*(-.127*(1-lift)-.026*transfer+.028*glance)-.02*stride,'YXZ');
+        hands.position.copy(pivot).sub(pivot.clone().applyQuaternion(hands.quaternion));
+        hands.position.x+=look*(.017*push-.034*(1-push))+.007*shift;
+        hands.position.y+=-.139*(1-lift)+.014*offer+.013*glance+.003*breath+(headset?.046:0)*lift;
+        hands.position.z+=-.107*(1-push)+.015*offer-.017*glance;
+        gripRotation.multiplyQuaternions(mount.quaternion,hands.quaternion);
         if(tablet){
           mount.updateMatrix();hands.updateMatrix();
           tablet.world.multiplyMatrices(mount.matrix,hands.matrix).multiply(tablet.local);
@@ -614,11 +728,16 @@
       for(const s of [1,-1]){
         const k=s>0?3:11,sh=k+3;
         const origin=diff(rest[k],rest[0]).applyQuaternion(hip.quaternion).add(hip.position);
-        const lift=.088*a*Math.max(0,s*Math.cos(phase))**2;
-        const ankle=V(s*(seated&&female?.079:.112),rest[k+2].y+lift,seated?.395+s*(.018+style*.009):.233*s*stride);
-        reach(k,origin,ankle,V(.045*s,0,1));
-        bones[k+2].rotation.set(lift*.9,s*.085,0);
+        const foot=gait?.[s];
+        const ankle=foot?V(foot.x,rest[k+2].y+foot.y,foot.z):
+          V(s*(seated&&female?.079:.112),rest[k+2].y,seated?.395+s*(.018+style*.009):.013*s);
+        reach(k,origin,ankle,V(.045*s+(foot?.yaw||0)*.34,0,1));
+        bones[k+2].rotation.set(foot?.pitch||0,foot?.yaw??s*.085,0,'YXZ');
         const shoulder=follow(rest[sh]);
+        if(cue){
+          shoulder.z+=.016*cue.show;
+          shoulder.y+=.007*cue.offer-.006*s*cue.look;
+        }
         const explaining=pose==='explain'&&s===1;
         let wrist,dir;
         const target=s>0?opts.handRight:opts.handLeft;
@@ -628,15 +747,20 @@
           wrist=grip.addScaledVector(dir,-.085);
         }else if(held){
           const grip=headset?V(s*.144,1.19,.335):V(s*.199,1.153,.312);
-          wrist=follow(grip.add(hands.position));
+          wrist=follow(grip.applyQuaternion(hands.quaternion).add(hands.position));
+          // 递物时让锁骨带肩向前，保持手腕和道具的接触点。
+          const span=rest[sh].distanceTo(rest[sh+1])+rest[sh+1].distanceTo(rest[sh+2]);
+          const delta=diff(wrist,shoulder),extension=delta.length()-span+.012;
+          if(extension>0)shoulder.add(delta.setLength(extension));
           dir=headset?V(-s*.08,.061,1):V(s*.041,.034,1);
         }else if(explaining){
           wrist=follow(V(.316+.034*gesture,1.219+.062*gesture,.314+.023*attention));
           dir=V(.289+.159*gesture,.264+.24*gesture,1);
         }else if(seated){
           const working=pose==='work'||(act&&pose==='idle');
-          const move=working?.016*Math.sin(t*2.86+s):.005*attention;
-          wrist=V(.137*s+move,working ? .839/size+Math.abs(move)*.26 : .65,working ? .412+move : .315);
+          const type=beat(talk,.4,.85,2.55,2.84)+beat(talk,5.1,5.4,6.91,7.2);
+          const move=working?.012*Math.sin(t*4.2+s)*type+.023*beat(talk,3.15,3.89,4.13,4.77)*s:.005*attention;
+          wrist=V(.137*s+move,working ? .839/size+Math.abs(move)*.26+.004*Math.sin(17*t+2*s)*type : .65,working ? .412+move : .315);
           dir=V(-s*.41,working ? -.18 : -.27,1);
         }else{
           wrist=follow(V(s*.246,.934,.058-.19*stride*s));
@@ -662,6 +786,7 @@
           }
           bones[i].position.copy(joint);
           bones[i].quaternion.setFromUnitVectors(v.clone().normalize(),d.normalize());
+          if(held)bones[i].quaternion.premultiply(gripRotation);
           if(seated){
             const roll=target?1-T.MathUtils.smoothstep(target[1],.865,1.05):Number(!explaining);
             bones[i].quaternion.premultiply(new T.Quaternion().setFromAxisAngle(d,s*1.18*roll));
@@ -670,35 +795,48 @@
         }
       }
     }
-    actor.userData.walk=step;
-    step(0,0);
+    step(0);
     const head=bones[2],baseHead=head.rotation.clone(),applied=head.rotation.clone();
+    let lastTime=-1,lookYaw=0,lookPitch=0;
     cache.motion.push(time=>{
       if(!Number.isFinite(time))return;
-      // 导览和会议已有外部机位编排，先保存它指定的朝向，避免每帧累积偏角。
+      // 对话和会议由外部导演指定视线。保留其原始角度，不累积细小动作。
       for(const key of ['x','y','z'])if(head.rotation[key]!==applied[key])baseHead[key]=head.rotation[key];
-      clock=time;
-      step(walkPhase,walkWeight);
-      const t=time+offsetTime;
-      const scan=Math.tanh(5*Math.sin(t*1.41+.52))*Math.sin(t*.73);
-      const nod=Math.sin(2.54*t)*Math.pow(.5+.5*Math.sin(t*.87),4);
-      if(held||seated)head.rotation.copy(baseHead);
-      head.rotation.x+=.016*Math.sin(t*1.27)+nod*.053;
-      head.rotation.y+=Math.sin(t*.9)*(held?.014:seated?.107:.055);
-      head.rotation.z+=.018*Math.sin(t*1.126);
-      let gaze=0;
-      if(held){
-        // 访客侧移时跟随其位置。只旋转视角时，人物保持注视原位置。
+      step(time);
+      const t=time+offsetTime, cue=actor.userData.acting;
+      const {blink,glance}=K.reducedMotion?{blink:0,glance:0}:eyeCues(time,offsetTime,held,headset,cue);
+      const dt=time-lastTime;
+      let eyeX=glance*.83,eyeY=-.18+.21*Math.sin(t*.86),smile=.23+.16*Math.sin(t*.54);
+      if(cue){
         actor.worldToLocal(viewer.copy(K.camera.position)).sub(head.position);
-        const weight=(actor.userData.present||0)*(1-(actor.userData.glance||0));
-        gaze=T.MathUtils.clamp(Math.atan2(viewer.x,viewer.z)-head.rotation.y,-.46,.46)*weight;
-        head.rotation.y+=gaze*.78;
+        const yaw=T.MathUtils.clamp(Math.atan2(viewer.x,viewer.z),-.62,.62);
+        const pitch=T.MathUtils.clamp(Math.atan2(.035-viewer.y,Math.hypot(viewer.x,viewer.z)),-.19,.23);
+        // 访客移动时，眼睛先锁定目标，头部稍后跟随。手上道具始终跟随手腕。
+        const follow=lastTime<0||dt>.3||dt<=0?1:1-Math.exp(-dt*9.1);
+        lookYaw+=(yaw-lookYaw)*follow;
+        lookPitch+=(pitch-lookPitch)*follow;
+        const restYaw=.91*lookYaw*(1-cue.glance)+.105*cue.look*cue.glance;
+        const roll=cue.tilt+.008*Math.sin(1.83*t);
+        const down=.047+lookPitch*.45+cue.glance*.434+cue.nod*.094+.02*cue.transfer;
+        head.rotation.set(down+.007*Math.sin(t*1.32),restYaw+.029*glance,roll,'YXZ');
+        eyeX=T.MathUtils.clamp((yaw-restYaw)*10.7,-2.52,2.52)*(1-cue.eye)+glance*.34+cue.fixation;
+        eyeY=(down-pitch)*7.6*(1-cue.eye)-3.28*cue.eye;
+        smile=cue.smile;
+        perform?.(blink,smile,cue.brow,cue.part,cue.look*(.24+.34*cue.nod-.35*cue.transfer));
+      }else{
+        if(seated||actor.userData.discussion)head.rotation.copy(baseHead);
+        const gaze=actor.userData.discussion;
+        eyeX=gaze?.eyeX??eyeX;
+        eyeY=gaze?.eyeY??eyeY;
+        const focused=!!actor.userData.discussion||!!actor.userData.focused;
+        const quiet=beat((t+offsetTime*2)%9.7,.36,1.2,1.46,2.03)-.53*beat((t+offsetTime*2)%9.7,5.11,5.9,6.45,7.38);
+        head.rotation.x+=.009*Math.sin(t*1.27)+(focused?.008:.041)*quiet;
+        head.rotation.y+=quiet*(focused?.011:seated?.069:.041);
+        head.rotation.z+=.012*Math.sin(t*.94);
       }
       applied.copy(head.rotation);
-      const period=3.87+.139*style;
-      const u=(t+.633)%period;
-      const blink=T.MathUtils.smoothstep(u,.025,.1)*(1-T.MathUtils.smoothstep(u,.105,.231));
-      signals.set(blink,scan*(held?.25:.91)+gaze*2.2,held?-.14-3.3*(actor.userData.glance||0):-.15+.345*Math.sin(.7*t),.52+.33*Math.sin(.944*t));
+      lastTime=time;
+      signals.set(blink,eyeX,eyeY,smile);
     });
     return actor;
   }

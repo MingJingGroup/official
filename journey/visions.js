@@ -1075,15 +1075,13 @@
     function update(p,t,a){
       clock.value=t;
       traffic(t);
-      const u=smooth(t/3.65),ease=smooth((t-1.83)/1.73),vertical=Math.max(0,1/a-.72);
+      const u=smooth(t/3.65),vertical=Math.max(0,1/a-.72);
       // 竖幅向右取景，给楼层导航留出空间，移动太阳时同步更新轮廓光、光晕和地面投影。
       direction.set(-.212+.079*vertical,.112,-1).normalize();
       sun.position.copy(direction).multiplyScalar(14);
       flare.position.copy(direction).multiplyScalar(132);
       tracer.position.copy(flare.position);
-      human.position.z=mix(1.94,.14,u);
-      traveler.userData.walk?.(u*PI*3.88,1-smooth((u-.79)*4.77));
-      human.rotation.y=-.706*ease;
+      window.MJActing.walk(traveler,human,q=>[0,1.94-1.8*q,PI-.706*smooth((q-.71)/.29)],5,t/3.35);
       flecks.position.y=.09*sin(t*.72);flecks.rotation.y=t*.026;
       flare.material.opacity=.225+.025*cos(t);
       chest.rotation.y=.076*sin(t*.82);
@@ -1391,6 +1389,7 @@
     const speaker=person(hero,0,0,0,{yaw:.31,shirt:0x414d51,pants:0x31303d,style:0,
       pose:'explain',handLeft:[-.194,1.056,.302],handRight:gesture});
     const lecturePose=speaker.userData.discussion={lean:.03,turn:0,tilt:0};
+    const teacherHead=speaker.children.filter(node=>node.isBone)[2];
     box(hero,walnut,0,.469,.35,.64,.933,.41,.052);
     box(hero,wood,0,.957,.32,.795,.078,.54,.028);
     box(hero,0xf6d8ac,0,1.01,.295,.42,.019,.27,.006);
@@ -1486,6 +1485,83 @@
       }
     });
     light(scene,.18,1.96,.767,0xffe3c8,1.03,4.18);
+    // 以秒为单位编排每个动作的起势、到位、停留和回落。时间由导览统一控制。
+    function hold(time,start,peak,release,end){
+      return smooth((time-start)/(peak-start))-smooth((time-release)/(end-release));
+    }
+    function nod(time,start){
+      const t=time-start;
+      return hold(t,0,.22,.26,.52)-.19*hold(t,.34,.55,.59,.76);
+    }
+    function converse(time,light){
+      const t=time%14;
+      const [left,guide,right]=visitors;
+      // 先低头想一下，向咨询师解释，停顿后再补一句。掌心先抬起，再向外送。
+      const open=hold(t,.47,1.14,2.84,3.61),emphasis=hold(t,1.57,1.86,2.13,2.65);
+      const add=hold(t,2.14,2.62,2.86,3.37),reply=hold(t,7.16,7.93,10.68,11.54);
+      const think=hold(t,4.77,5.39,6.3,6.89)+hold(t,11.48,12.23,12.68,13.42);
+      const look=hold(t,.09,.55,3.38,4.18);
+      left.head.rotation.set(.167-.097*look+.16*think+.116*nod(t,4.26)+.091*nod(t,9.66)-.064*light,
+        -.034+.095*look-.577*reply,-.029-.062*think+.042*emphasis,'YXZ');
+      left.discussion.turn=.058*hold(t,.29,.89,3.58,4.53)-.243*hold(t,7.45,8.29,10.88,11.85);
+      left.discussion.lean=.113+.143*hold(t,.41,1.13,3.13,4.17)+.083*think+.053*reply;
+      left.discussion.tilt=-.041*open+.051*reply;
+      left.discussion.eyeX=-1.14*hold(t,7.04,7.17,7.62,8.07)+.89*hold(t,10.57,10.76,10.92,11.58);
+      left.discussion.eyeY=-.21-1.39*think;
+      const reach=hold(t,.69,1.31,2.68,3.32);
+      left.handLeft[0]=-.108-.077*open+.111*emphasis;
+      left.handLeft[1]=.589+.37*open-.084*emphasis+.033*add;
+      left.handLeft[2]=.357+.114*reach+.04*emphasis;
+      left.handRight[0]=.104+.078*add;
+      left.handRight[1]=.596+.238*add;
+      left.handRight[2]=.38+.074*add;
+
+      // 咨询师先倾听和点头，再回应。递出话题时，眼、头和肩依次转向另一位来访者。
+      const invite=hold(t,5.55,6.76,10.37,11.66);
+      const attend=hold(t,.84,1.97,3.36,4.3)+hold(t,7.49,8.34,10.24,10.97);
+      const answer=hold(t,3.63,4.38,5.36,6.17)+.73*hold(t,10.97,11.77,12.39,13.26);
+      const offer=hold(t,5.97,6.73,7.14,7.96);
+      guide.head.rotation.set(.04+.144*nod(t,1.82)+.081*nod(t,2.48)+.129*nod(t,9.12)+.058*answer,
+        -.618+1.457*invite,.051-.125*attend-.059*invite,'YXZ');
+      guide.discussion.turn=-.226+.537*hold(t,5.84,7.07,10.69,12.03);
+      guide.discussion.lean=.069+.155*attend+.07*answer;
+      guide.discussion.tilt=.032-.073*invite;
+      guide.discussion.eyeX=-.43+.94*hold(t,5.37,5.74,10.22,10.52);
+      guide.discussion.eyeY=-.12;
+      guide.handLeft[0]=-.062-.127*answer;
+      guide.handLeft[1]=.587+.298*answer-.072*hold(t,4.73,5.01,5.12,5.68);
+      guide.handLeft[2]=.344+.091*answer;
+      guide.handRight[0]=.055+.129*offer;
+      guide.handRight[1]=.576+.283*offer;
+      guide.handRight[2]=.355+.074*offer;
+
+      // 右侧先听左侧说话，视线经桌面落回咨询师，短暂点头后接话。
+      const across=hold(t,.39,1.16,3.31,4.12);
+      const down=hold(t,3.32,3.68,3.93,4.46)+hold(t,10.09,10.66,11.49,12.18);
+      const respond=hold(t,7.76,8.39,9.38,10.16),settle=hold(t,8.63,9.04,9.37,9.9);
+      right.head.rotation.set(.146-.069*light+.21*down+.145*nod(t,6.91)-.071*respond+.084*nod(t,12.27),
+        -.054+.667*across,.039-.084*respond-.06*down,'YXZ');
+      right.discussion.turn=-.061+.237*hold(t,.65,1.53,3.59,4.57);
+      right.discussion.lean=.196+.057*down-.099*respond+.069*settle;
+      right.discussion.tilt=.047*respond-.034*across;
+      right.discussion.eyeX=.83*hold(t,.22,.46,3.11,3.76);
+      right.discussion.eyeY=-.17-1.51*down;
+      right.handRight[0]=.072+.052*respond;
+      right.handRight[1]=.565+.284*respond-.082*settle;
+      right.handRight[2]=.332+.117*respond;
+    }
+    function teach(time){
+      const t=time%9.7,look=hold(t,.16,.99,3.72,4.59),turn=hold(t,.48,1.44,3.94,4.95);
+      const point=hold(t,.81,1.48,3.55,4.44),trace=hold(t,2.24,2.86,3.38,3.98);
+      const notes=hold(t,5.04,5.65,6.16,6.85),explain=hold(t,6.85,7.49,8.15,9.08);
+      teacherHead.rotation.set(.052-.163*look+.42*notes+.098*nod(t,8.17),.015+.694*look-.26*explain,-.056*turn,'YXZ');
+      speaker.rotation.y=.154+.643*turn;
+      lecturePose.turn=.057+.247*turn-.132*explain;
+      lecturePose.lean=.028+.097*notes+.057*explain;
+      gesture[0]=.229+.403*point+.089*explain;
+      gesture[1]=1.093+.315*point+.147*trace+.206*explain;
+      gesture[2]=.301-.207*point+.126*explain;
+    }
     let lastPose=-1,lastShadow=-1;
     const update=(p,t,a)=>{
       const u=smooth(p),v=smooth(p-1),w=smooth(p-2);
@@ -1520,34 +1596,8 @@
       shade.color.copy(gray).lerp(warm,u);
       sun.material.opacity=.027+u*.091;
       pollen.material.opacity=u*.58;pollen.position.x=sin(.56*t)*.28;
-      // 访客说话、咨询师接话、另一位访客点头。动作依次发生，目光保持在会谈范围内。
-      const beat=.5+.5*sin(.92*t),talk=smooth((beat-.31)*2),listen=1-talk;
-      visitors.forEach(({head,discussion,handLeft,handRight},i)=>{
-        const pulse=.5+.5*sin(t*2.62+i*2);
-        discussion.lean=[.181,.115,.231][i]+[.051*listen,.079*talk,-.041*listen][i]-.029*u;
-        discussion.turn=[.15,-.071-.137*talk,-.124][i];
-        discussion.tilt=.027*sin(t*.91+2*i);
-        if(head)head.rotation.set(
-          [.157-.111*u,.108-.039*u+.073*listen*pulse,.232-.163*u+.066*pulse][i],
-          [.201+.119*talk,-.194-.315*talk,.325-.152*listen][i]+.028*sin(t*1.6+i),
-          [-.037,.079,-.046][i]+.025*sin(.831*t+i));
-        if(i===0){
-          handLeft[0]=-.064-.086*pulse*talk;
-          handLeft[1]=.693+.258*talk+.031*pulse;
-          handLeft[2]=.421+.08*talk;
-          handRight[1]=.688+.14*talk*pulse;
-        }else if(i===1){
-          handRight[0]=.032+.168*listen;
-          handRight[1]=.706+.179*listen+.02*pulse;
-          handRight[2]=.359+.056*listen;
-        }else handLeft[1]=.556+.009*pulse;
-      });
-      lecturePose.turn=.264*sin(t*.793)+.1;
-      lecturePose.lean=.034+.042*cos(1.11*t);
-      gesture[0]=.307+.285*beat;
-      gesture[1]=1.152+.207*beat+.063*sin(t*2.62);
-      gesture[2]=.313+.057*cos(.92*t);
-      speaker.rotation.y=.291+.551*beat;
+      converse(t,u);
+      teach(t);
       dial.rotation.z=t*.14;dial.scale.setScalar(1-.17*w);
       gold.color.set(0xffcb76).multiplyScalar((1-w)*(.92+.08*sin(t*3)));
       dial.visible=w<.997;

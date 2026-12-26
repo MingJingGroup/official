@@ -593,11 +593,11 @@
       const opening=ease((p-1.25)/.46);
       doors.forEach((d,i)=>d.position.x=(i?1:-1)*(.792+opening*1.61));
       // 视线从右肩旁掠过，人物始终在镜头横向安全距离之外。
-      const walk=ease(p*1.85);
-      founder.position.set(-.49+.12*narrow-.79*walk,0,28.55-.43*narrow-1.15*walk);
+      window.MJActing.walk(founder,founder,q=>[
+        -.49+.12*narrow-.39*q,28.55-.43*narrow-1.16*q,PI+.20+.12*q
+      ],3,p*1.8);
       founder.visible=p<.39;
       gleam.material.opacity=(1-ease(p*1.75))*(.84+.02*sin(t*.9));
-      founder.userData.walk?.(walk*PI*2+.32,1);
       K.sun.intensity=1.68-1.29*opening;
       track(K,p*2,[
         [0,1.26+.29*narrow,30.68,0,6.35,0,52+narrow*14],
@@ -932,7 +932,7 @@
     const strap=K.mat(bandColor,{roughness:.84,side:T.DoubleSide});
     const metal=K.mat(0xc5b598,{roughness:.27,metalness:.81});
     for(const side of [-1,1]){
-      const path=new T.CatmullRomCurve3([[.069,1.438,-.078],[.08,1.478,.002],[.083,1.459,.066],[.085,1.432,.083],
+      const path=new T.CatmullRomCurve3([[.068,1.437,-.051],[.084,1.479,.008],[.09,1.467,.066],[.087,1.433,.084],
         [.083,1.395,.1],[.067,1.344,.132],[.044,1.295,.148],[.004,1.233,.155]].map(([x,y,z])=>new T.Vector3(x*side,y,z)));
       const ribbon=new T.PlaneGeometry(.011,1,1,40);
       const pos=ribbon.attributes.position;
@@ -1061,7 +1061,7 @@
     const host=person(guide,0,0,0,{pose:'hold',shirt:0xf6edd6,style:2});
     badge(K,host,0x244b43);
     const tab=group(host.userData.hands,0,1.18,.39);
-    K.hotspot=group(guide,0,1.175,.395);
+    K.hotspot=group(guide,.078,1.153,.393);
     tab.rotation.x=-.13;
     box(tab,gold,0,0,0,.388,.271,.016,.007);
     box(tab,ink,0,0,.007,.386,.269,.007,.003);
@@ -1078,18 +1078,12 @@
       const a=ease(p),b=ease((p-1)*1.63);
       // 平板特写时淡出后墙文字，避免近景人物把文字切成两半。
       caption.material.opacity=motto.material.opacity=ease((Math.abs(p-1)-.13)/.52);
-      host.userData.walk((7*a+3*b)*PI,Math.min(1,Math.sin(PI*a)*4+Math.sin(PI*b)*4));
-      guide.position.set(-1.05*(1-a)+.3*a+1.23*b,0,-2.9+3.5*a+.76*b);
+      window.MJActing.guide(host,guide,p,t,false);
       guide.visible=p<1.64;
-      guide.rotation.y=.27*(1-a)-.4*b-.74*a;
       K.portrait=a*(1-b);
-      const glance=K.portrait*Math.pow(.5-.5*cos(.99*t),9);
-      host.userData.glance=glance;
-      host.userData.present=ease((K.portrait-.6)*2.5);
-      if(head)head.rotation.set(.051+.34*glance,.143-.13*glance+.02*sin(.85*t),-.058+.036*glance);
       track(K,p,[
         [1.25-1.11*narrow,1.64,6.41,-.87+.5*narrow,1.42,-1.7,54+15*narrow],
-        [-.72,1.483,1.95+.14*narrow,.141+.102*narrow,1.317-.039*narrow,.6,38+9*narrow],
+        [-.72,1.545,1.95+.14*narrow,.095+.141*narrow,1.349-.054*narrow,.6,36+11*narrow],
         [-1.54,1.78,-.94+2.07*narrow,-1.54+.26*narrow,2,-6.3,49+40*narrow],
         [-1.54,1.67,-2.67,-6.11,1.77,-4.21-.24*narrow,55+43*narrow]
       ]);
@@ -1219,7 +1213,7 @@
       for(let i=0;i<14;i++)box(headset,black,side*(.021+i*.004),.058,.019-i*.001,.0017,.001,.008);
     }
     box(headset,glow,0,.039,.056,.031,.0012,.001);
-    K.hotspot=group(guide,0,1.198,.431);
+    K.hotspot=group(guide,-.094,1.17,.396);
     headset.rotation.x=-.193;
     const head=host.children.filter(node=>node.isBone)[2];
     K.subject=head;
@@ -1232,18 +1226,12 @@
     return(p,t,aspect)=>{
       const n=clamp((1.37-aspect)/.94);
       const a=ease(p);
-      host.userData.walk(6*a*PI,Math.min(1,Math.sin(PI*a)*4));
-      guide.position.set(-.71*(1-a),0,-2.2+a*2.44);
+      window.MJActing.guide(host,guide,p,t,true);
       K.portrait=a;
-      guide.rotation.y=.31*(1-a)+.54*a;
-      const glance=a*Math.pow(.5-.5*cos(1.173*t+.22),7);
-      host.userData.glance=glance;
-      host.userData.present=ease((K.portrait-.6)*2.5);
-      if(head)head.rotation.set(.078+.29*glance-.025*sin(t*1.57),-.167+.18*glance+.022*cos(.87*t),.052-.04*glance);
       arms.forEach((arm,i)=>{arm.rotation.y=.39*sin(t*.86+i*2.8)});
       track(K,p,[
         [.64,1.72,6.87,-.48,1.59,-2.41,62+n*12],
-        [.62,1.48,1.826+.14*n,-.045+.07*n,1.36-.047*n,.24,36+n*11]
+        [.62,1.549,1.826+.14*n,-.091+.126*n,1.37-.056*n,.24,34+n*13]
       ]);
       if(p>.54)return headset;
     };
@@ -1514,7 +1502,7 @@
         hair:[0x3c2119,0x251612,0x131315,0x41211b,0x695947,0x151109][k],pose:props[k],yaw,seated:true,height:[1.7,1.79,1.74,1.61,1.84,1.66][k]});
       a.userData.atDesk=true;
       const bones=a.children.filter(node=>node.isBone);
-      if(bones.length)heads.push({a,hand,head:bones[2],rest:bones[2].rotation.clone(),k,z,side,yaw});
+      if(bones.length)heads.push({a,hand,page,head:bones[2],rest:bones[2].rotation.clone(),k,z,side,yaw});
       a.userData.discussion={lean:0,turn:0,tilt:0};
       const place=group(g,.661*side,.785,z);
       place.rotation.y=-yaw+PI+.11*cos(k*.7);
@@ -1741,44 +1729,70 @@
       halo.add(new T.Points(geo,new T.PointsMaterial({size:.008,color:0xffda8a,transparent:true,depthWrite:false,opacity:.61})));
       ideas.push({halo,b,y,bx});
     }
+    // 各自的观察对象取自真实座位。按身体轴限制扭转，同侧发言时只侧身倾听。
+    const sight=([first,second,third,last],{side,z,yaw})=>[first,second,third,last].map(i=>{
+      const mate=heads[i];
+      const angle=Math.atan2(1.31*(mate.side-side),mate.z-z)-yaw;
+      return Math.max(-.947,Math.min(.947,Math.atan2(sin(angle),cos(angle))));
+    });
+    // 右前提出主意，左中接话，右中展示草图。每个人有自己的阅读和回应时间。
+    const beats=[
+      {targets:[1,3,2,3],lag:0,   read:[9.93,10.37,11.48,12.05],nod:6.48,lean:.035,start:.37},
+      {targets:[0,3,2,0],lag:.19, read:[2.51,3.14,4.27,5.07],nod:1.68,lean:.079},
+      {targets:[0,3,5,3],lag:.51, read:[5.77,6.45,7.39,7.9],nod:4.87,lean:.102,start:8.09},
+      {targets:[0,2,2,0],lag:.06, read:[11.64,12.16,12.97,13.52],nod:2.37,lean:.062,start:4.13},
+      {targets:[0,3,2,5],lag:.37, read:[.44,1.15,2.86,3.43],nod:9.58,lean:-.034},
+      {targets:[0,3,2,0],lag:.28, read:[6.23,6.75,8.09,8.78],nod:10.51,lean:.131}
+    ];
+    heads.forEach(h=>{h.look=sight(beats[h.k].targets,h)});
+    function cue(t,a,b,c,d) {
+      return ease((t-a)/(b-a))-ease((t-c)/(d-c));
+    }
+    function meeting(t) {
+      const time=t%15;
+      heads.forEach(({a:actor,hand,page,head,rest,k,z,side,look})=>{
+        const beat=beats[k],u=time-beat.lag;
+        // 移动视线后，颈部稍停，肩带和重心再过去。回看手稿时收回上身。
+        const aim=clock=>{
+          const a=cue(clock,.21,.98,3.33,4.19),b=cue(clock,3.33,4.19,7.37,8.29);
+          const c=cue(clock,7.37,8.29,11.52,12.33),d=cue(clock,11.52,12.33,13.41,14.12);
+          const study=cue(clock,...beat.read);
+          return (look[0]*a+look[1]*b+look[2]*c+look[3]*d)*(1-.96*study);
+        };
+        const face=aim(u),torso=aim(u-.197),study=cue(u,...beat.read);
+        const assent=cue(time-beat.nod,0,.19,.24,.55)-.18*cue(time-beat.nod,.39,.56,.62,.81);
+        const phrase=hand?time-beat.start:0;
+        const speak=cue(phrase,0,.62,2.39,3.18);
+        const body=actor.userData.discussion;
+        body.turn=.319*torso;
+        body.lean=beat.lean+.123*cue(u-.19,...beat.read)+.084*speak+.034*assent;
+        body.tilt=.027*sin(k*1.91)-.049*torso+.022*side*speak;
+        body.eyeX=2.3*(aim(u+.149)-face)+.412*face;
+        body.eyeY=-.19-1.92*cue(u+.115,...beat.read);
+        head.rotation.set(.042+.357*study+.151*assent-.04*speak,face,
+          rest.z-.037*assent-.045*side*study+.047*face,'YXZ');
+        if(hand){
+          // 先抬腕、强调、停住，再落回桌面的稿件。三位发言者的幅度、节奏不同。
+          const lift=cue(phrase,.16,.74,2.18,2.91);
+          const accent=cue(phrase,k===3?.86:1.18,k===3?1.12:1.53,1.72,2.18);
+          const reach=cue(phrase,.42,.97,2.02,2.61);
+          hand[0]=side*(.861+.045*lift-.116*reach+.051*accent);
+          hand[1]=.877+(k===2?.128:k===3?.192:.236)*lift+(k===2?.118:-.082)*accent;
+          hand[2]=z+side*(.133+(k===3?.11:-.066)*reach+.059*accent);
+        }
+        if(page){
+          const mark=cue(u-.16,...beat.read);
+          page[0]=side*(.84-.084*mark);
+          page[1]=.865+.022*mark;
+          page[2]=z-side*(.138-.078*mark);
+        }
+      });
+    }
     return(p,t,aspect)=>{
       const narrow=clamp((1.42-aspect)/.96),a=ease(p);
       motes.position.set(.093*sin(.73*t),.1*sin(t*.36),.18*cos(.23*t));
       wave.value=t;
-      // 两人轮流提案。听者先转头再侧身，低头翻看资料时目光也跟着收回。
-      const exchange=dt=>ease(.5-2.3*cos(.65*(t-dt)));
-      heads.forEach(({a:actor,hand,head,rest,k,z,side,yaw})=>{
-        const reply=exchange(.085*k);
-        const speak=k===0?1-reply:k===3?reply:0;
-        const topic=(k===0||k===3)?Number(k===0):reply;
-        const tx=1.31*(1-2*topic),tz=1.66-1.873*topic;
-        const delta=Math.atan2(tx-1.31*side,tz-z)-yaw;
-        const toward=Math.atan2(sin(delta),cos(delta));
-        const study=(1-speak)*Math.pow(.5+.5*sin(1.12*t+k*2.47),3);
-        const listen=1-study;
-        const assent=(1-speak)*Math.pow(.5+.5*sin(1.36*t+k*2.47),6);
-        const body=actor.userData.discussion;
-        body.turn=.22*listen*Math.max(-1,Math.min(1,toward));
-        body.lean=[.018,.067,.108,.09,-.074,.13][k]+.092*study+.066*speak;
-        body.tilt=.047*sin(k*1.91)+.021*listen;
-        if(hand){
-          const beat=.5+.5*sin(t*3.72+k+.48*sin(t*4.1));
-          if(k===2){
-            // 托腮听讲与低头查看文稿之间换姿。
-            const up=ease(.5+.72*sin(t*.81));
-            hand[0]=side*(.817+.338*up);
-            hand[1]=.864+.274*up;
-            hand[2]=z+side*(.116-.078*up);
-          }else{
-            hand[0]=side*(.851+speak*(.048-.094*beat));
-            hand[1]=.864+speak*(.131+.088*beat+.018*cos(4.7*t+k));
-            hand[2]=z+side*(.142+.091*speak*cos(2.3*t+k));
-          }
-        }
-        head.rotation.z=rest.z+.044*sin(.85*t+1.4*k)-.04*assent;
-        head.rotation.x=.035+.31*study+.086*assent*sin(5.8*t)+.017*speak*cos(4.2*t+k);
-        head.rotation.y=listen*Math.max(-.84,Math.min(.84,toward))+.03*cos(.9*t+k);
-      });
+      meeting(t);
       ideas.forEach(({halo,b,y,bx},k)=>{
         halo.position.y=y-(k>=4?.12:0)*narrow+.029*sin(t*.97+k*2);
         halo.rotation.y=t*.18;
