@@ -54,7 +54,7 @@
     shot(16,6,'film-bridge','明境影视','第一幕　月下古桥，花落无声。',{effect:'petals'}),
     shot(17,6,'film-space','星际远航','第二幕　飞船掠过行星的光环。',{effect:'stars'}),
     shot(18,6,'film-rome','古罗马','第三幕　日光越过石柱，照亮远处的城。',{effect:'motes'}),
-    shot(19,6,'edit-suite','回到剪辑台','从分镜到剪辑调色，制作短视频、产品演示与品牌短片。',{y:.4}),
+    shot(19,6,'edit-suite','光影成章','从分镜到剪辑调色，制作短视频、产品演示与品牌短片。',{y:.4}),
 
     shot(27,6,'sky','让好创意，走进日常。','',{y:.4})
   ];
@@ -257,7 +257,7 @@
     const id=new URLSearchParams(location.hash.slice(1)).get('shot');
     if(modal.open)modal.close();
     window.MingjingArcade?.close();
-    // 旧案例地址回到平板；支线地址也须先点击眼镜。已撤下的片场回到剪辑台。
+    // 旧案例地址回到平板；支线地址也须先点击眼镜。旧片场链接指向「光影成章」。
     const target=byId(id);
     if(['5','5a','5b','6'].includes(id))go(byId(4));
     else if(scenes[target]?.vr)go(byId(8));
