@@ -112,7 +112,7 @@ window.makeStills=function(host,point,quiet){
     const old=retiring;
     old.classList.remove('is-active');
     if(quiet.matches){old.remove();return}
-    const filmCut=previous.floor===4&&scene.floor===4;
+    const filmCut=previous.floor===6&&scene.floor===6&&scene.id!=='27'&&previous.id!=='27';
     const reveal=previous.id==='18'&&scene.id==='19';
     if(reveal){
       // 与后一镜剪辑台的显示器对齐。整张画面等比缩到屏幕内，周围露出机房。

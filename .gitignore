@@ -60,3 +60,8 @@
 !/journey/switch.css
 
 !/image-preview.js
+
+!/journey/games/
+/journey/games/*
+!/journey/games/*.js
+!/journey/games/*.css

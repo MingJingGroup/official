@@ -158,9 +158,10 @@
     });
   }
 
-  window.startRange = function startRange() {
-    const host = document.getElementById('range');
-    const stats = document.getElementById('stats');
+  window.MingjingGames.range = function startRange(stage) {
+    stage.innerHTML='<div id="range"></div><div id="stats" aria-live="polite"></div>';
+    const host = stage.querySelector('#range');
+    const stats = stage.querySelector('#stats');
     const canvas = document.createElement('canvas');
     canvas.tabIndex = 0;
     canvas.setAttribute('aria-label','能量靶场，点击光靶射击，或用方向键瞄准、空格射击');
@@ -204,9 +205,9 @@
       canvas.width = Math.round(width*dpr);
       canvas.height = Math.round(height*dpr);
       c.setTransform(canvas.width/width,0,0,canvas.height/height,0,0);
-      const bar = stats.getBoundingClientRect();
-      top = min(height*.46,bar.bottom+max(38,height*.06));
-      bottom = max(top+72, min(height*.77,document.querySelector('#game .match').getBoundingClientRect().top-8));
+      // The playfield is local to the game dialog, below its navigation bar.
+      top = min(height*.34, stats.offsetTop + stats.offsetHeight + min(42,height*.11));
+      bottom = max(top+72, height*.77);
       aim.x = width/2;
       aim.y = (top+bottom)/2;
       impacts.length = 0;
@@ -421,7 +422,8 @@
     on(canvas,'keyup',e=>keys.delete(e.code));
     on(canvas,'blur',release);
     on(window,'blur',release);
-    on(window,'resize',resize);
+    const observer = new ResizeObserver(resize);
+    observer.observe(host);
     on(document,'visibilitychange',()=>{
       if(!end.hidden) return;
       if(document.hidden){
@@ -437,7 +439,9 @@
     });
     on(again,'click',()=>{canvas.tabIndex=0;reset();canvas.focus({preventScroll:true});});
     reset();
+    canvas.focus({preventScroll:true});
     return ()=>{
+      observer.disconnect();
       events.abort();
       cancelAnimationFrame(frame);
       host.replaceChildren();

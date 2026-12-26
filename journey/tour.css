@@ -6,7 +6,7 @@ h1,h2,p{margin:0}button,a{font:inherit;cursor:pointer;background:none;color:inhe
 button:focus-visible,a:focus-visible{outline:3px solid #f8be62;outline-offset:4px}
 svg{fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;width:21px;height:21px;display:block}
 [hidden]{display:none!important}
-#world,#space,#shading,#visor,#loading,#game,#range,#outro{position:fixed;inset:0;width:100%;height:100%}
+#world,#space,#shading,#visor,#loading,#outro{position:fixed;inset:0;width:100%;height:100%}
 #hud{position:fixed;inset:0;pointer-events:none}
 #hud button,#hud nav,#vrNav{pointer-events:auto}
 #shading,#visor{pointer-events:none}
@@ -18,8 +18,8 @@ header{left:var(--side);z-index:4}
 .brand svg{grid-row:span 2;width:48px;height:43px;stroke-width:2}
 .brand strong{font:600 25px/1 var(--serif);letter-spacing:.25em}
 .brand span{font:600 9px/1.05 Arial,sans-serif;letter-spacing:.225em}
-#point span,.match button,#vrNav{background:#1425287d;border:1px solid #ffffff56;border-radius:36px;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
-#actions .steps button:enabled:hover,.match button:hover{color:#152c30;background:#fff}
+#point span,#vrNav{background:#1425287d;border:1px solid #ffffff56;border-radius:36px;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+#actions .steps button:enabled:hover{color:#152c30;background:#fff}
 #floors{position:absolute;right:var(--side);top:48%;transform:translateY(-50%);display:flex;flex-direction:column-reverse;align-items:end;z-index:4}
 #floors button{display:flex;align-items:center;gap:12px;min-height:clamp(40px,6.6vh,65px);font-size:14px;letter-spacing:.1em;text-shadow:0 1px 5px #081920aa,0 0 12px #08192066;transition:color .25s}
 #floors button b{font:500 13px/1 Arial;letter-spacing:.12em;color:#fff}
@@ -35,7 +35,7 @@ header{left:var(--side);z-index:4}
 h1{font:600 clamp(42px,4.4vw,80px)/1.25 var(--serif);letter-spacing:.09em;margin:12px 0 9px;text-wrap:balance}
 .opening h1{font-size:clamp(54px,5.85vw,108px)}
 #summary{font-size:clamp(15px,1.15vw,21px);letter-spacing:.075em;line-height:1.8;text-wrap:pretty}
-#actions,.steps,#forward,.match,.match button,#stats{display:flex;align-items:center}
+#actions,.steps,#forward{display:flex;align-items:center}
 #actions{bottom:calc(5.25vh + env(safe-area-inset-bottom));justify-content:space-between;z-index:4}
 #forward{font-size:13px;letter-spacing:.14em;gap:14px;min-height:44px;text-shadow:inherit}
 #forward:hover{color:var(--gold)}
@@ -66,12 +66,6 @@ h1{font:600 clamp(42px,4.4vw,80px)/1.25 var(--serif);letter-spacing:.09em;margin
 #outro h2{font-size:clamp(26px,4.45vw,86px);letter-spacing:.05em;margin-top:18px}
 .close{position:absolute;right:14px;top:14px;z-index:1;background:#24393aaf;color:white}
 .close svg{transform:rotate(45deg)}
-#game{z-index:6}#range{cursor:crosshair}
-#stats,.match{position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap;gap:16px}
-#stats{top:calc(var(--top) + 55px);background:#07112dce;border:1px solid #5ec9ef88;padding:10px 24px;border-radius:6px;font-variant-numeric:tabular-nums;pointer-events:none}
-.match{bottom:calc(5vh + env(safe-area-inset-bottom))}
-.match button{padding:10px 21px;gap:9px;background:#081628cf}
-.match #continue{color:#102939;background:#e6fbff}
 @media(pointer:coarse){.mouse{display:none}.swipe{display:block}}
 @media(max-width:900px){
  #vrNav{top:calc(var(--top) + 62px)}
@@ -101,7 +95,6 @@ h1{font:600 clamp(42px,4.4vw,80px)/1.25 var(--serif);letter-spacing:.09em;margin
  #actions{bottom:10px}#vrNav{top:var(--top)}
  .steps button{height:36px;width:36px}#bars{width:52px}
  #point span{top:calc(50% + 26px);padding:6px 14px}
- #stats{top:12px;padding:7px 12px}
 }
 @media(min-width:651px){
  #world[data-shot="4"] h1{font-size:clamp(27px,3.18vw,58px)}
@@ -111,7 +104,6 @@ h1{font:600 clamp(42px,4.4vw,80px)/1.25 var(--serif);letter-spacing:.09em;margin
 @media(max-height:600px) and (min-width:651px) and (max-width:960px){
  .vr .brand{display:none}
  #vrNav{left:var(--side);transform:none}
- #stats{top:58px}
 }
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
@@ -126,7 +118,11 @@ h1{font:600 clamp(42px,4.4vw,80px)/1.25 var(--serif);letter-spacing:.09em;margin
   left:35.47%;top:57%;width:29.1%;height:28.95%;border-radius:1.4%/2.1%;
   transform:rotate(-.57deg)
 }
-[data-art=wear] .surface{left:41.8%;top:49.5%;width:17.5%;height:25%}
+[data-art=wear] .surface{
+  left:41.8%;top:49.5%;width:17.5%;height:25%;
+  /* 头带两边留给普通翻页，避免触屏把肩膀上的轻触吸附到眼镜。 */
+  clip-path:polygon(35% 0,65% 0,78% 10%,90% 29%,99% 40%,100% 72%,94% 92%,83% 100%,15% 100%,4% 90%,0 72%,1% 40%,13% 30%,23% 10%)
+}
 #retry{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:#102021ed;padding:20px;width:max-content;max-width:92vw;z-index:7;border-radius:12px}
 #retry button{color:var(--gold);margin-left:14px;padding:8px 0}
 #shading{background:
@@ -135,7 +131,7 @@ h1{font:600 clamp(42px,4.4vw,80px)/1.25 var(--serif);letter-spacing:.09em;margin
   linear-gradient(270deg,#09172660,transparent 16%)}
 #world[data-shot="27"] #shading{opacity:.8;transition:opacity 1s}
 #world[data-shot="15"] .scene-copy{max-width:30vw}
-#world[data-floor="6"] .chapter:after{content:'筹备中 · 活动示意';font-size:12px;letter-spacing:.08em;color:#ffefd3;border:1px solid #ffecc77d;padding:2px 7px;border-radius:4px}
+#world[data-floor="4"] .chapter:after{content:'活动示意';font-size:12px;letter-spacing:.08em;color:#ffefd3;border:1px solid #ffecc77d;padding:2px 7px;border-radius:4px}
 #point span{top:calc(50% + 30px);box-shadow:0 3px 30px #08141322}
 #point.start:hover span{background:white}
 #floors button{font-weight:500;text-shadow:0 1px 5px #020b12ee,0 0 15px #081920aa}
@@ -222,12 +218,17 @@ h1{font:600 clamp(42px,4.4vw,80px)/1.25 var(--serif);letter-spacing:.09em;margin
 }
 @media(prefers-reduced-motion:reduce){*::before,*::after{animation:none!important;transition:none!important}}
 
+#services button[data-arcade]:before{content:"";border:5px solid transparent;border-right:0;border-left:8px solid currentColor}
+#services button[data-arcade]:hover{color:#fff}
+#vrNav button:last-child{color:var(--gold)}
+@media(max-width:370px){#vrNav button{padding-inline:8px}}
+@media(min-width:961px) and (max-width:1110px) and (min-height:601px){#vrNav{top:calc(var(--top) + 55px)}}
 .utilities{right:var(--side);gap:12px;z-index:20}
 #contactBtn,#outroContact{display:flex;align-items:center;gap:12px;background:#132524ab;border:1px solid #fff7;color:white;font-size:14px;letter-spacing:.04em;border-radius:32px;height:42px;padding:0 20px}
 #contactBtn:hover,#outroContact:hover{background:var(--cream);color:#193831}
 #services{display:flex;align-items:center;flex-wrap:wrap;gap:22px}
-#services a{pointer-events:auto;font-size:14px;letter-spacing:.06em;display:flex;align-items:center;gap:.7em;border-bottom:1px solid #ffedc993;color:#fff1ce;line-height:2.2;margin-top:16px}
-#services a:after{content:'↗';transition:transform .24s}#services a:hover:after{transform:translate(3px,-3px)}
+#services :is(a,button){pointer-events:auto;font-size:14px;letter-spacing:.06em;display:flex;align-items:center;gap:.7em;border-bottom:1px solid #ffedc993;color:#fff1ce;line-height:2.2;margin-top:16px}
+#services a:after{content:'↗';transition:transform .24s}#services :is(a,button):hover:after{transform:translate(3px,-3px)}
 #world[data-shot="27"] #hud{z-index:5}
 #outro{pointer-events:none;background:radial-gradient(ellipse at 50% 50%,#ffefdbcc,transparent 65%)}
 #outroContact{margin-top:30px;pointer-events:auto;background:#15342ef0}
@@ -251,20 +252,20 @@ h1{font:600 clamp(42px,4.4vw,80px)/1.25 var(--serif);letter-spacing:.09em;margin
 @media(max-width:650px){
   .utilities{gap:7px}
   #contactBtn{font-size:12px;height:37px;padding:0 12px}
-  #services a{font-size:13px;margin-top:10px;line-height:2}
+  #services :is(a,button){font-size:13px;margin-top:10px;line-height:2}
   #contactCard{padding:30px 20px}
   .wechat{max-width:39%;font-size:10px}
-  #world[data-floor="6"] .chapter{font-size:11px;gap:8px;letter-spacing:.1em}
-  #world[data-floor="6"] .chapter:after{font-size:11px}
-  #world[data-floor="6"] .chapter:before{width:18px}
-  #world[data-floor="6"] h1{font-size:clamp(22px,6.9vw,34px)}
+  #world[data-floor="4"] .chapter{font-size:11px;gap:8px;letter-spacing:.1em}
+  #world[data-floor="4"] .chapter:after{font-size:11px}
+  #world[data-floor="4"] .chapter:before{width:18px}
+  #world[data-floor="4"] h1{font-size:clamp(22px,6.9vw,34px)}
 }
 @media(max-width:360px){:root{--side:13px}#contactBtn{padding:0 8px}.utilities{gap:4px}.contactInfo{flex-wrap:wrap}.wechat{font-size:10px;white-space:nowrap}.wechat img{width:94px}}
 @media(max-height:600px) and (orientation:landscape){
-  #services a{margin-top:7px;font-size:12px;line-height:1.8}
+  #services :is(a,button){margin-top:7px;font-size:12px;line-height:1.8}
   .scene-copy{max-width:60%}
-  #world[data-floor="6"] h1{font-size:25px}
-  #world[data-floor="6"] .chapter{gap:7px;letter-spacing:.07em}
+  #world[data-floor="4"] h1{font-size:25px}
+  #world[data-floor="4"] .chapter{gap:7px;letter-spacing:.07em}
   .utilities{gap:5px}
   #contactBtn{padding-inline:10px;font-size:12px}
   #vrNav button{padding:6px 9px;font-size:12px}
