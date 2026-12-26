@@ -130,6 +130,7 @@
   $('contactBtn').onclick=$('outroContact').onclick=contact;
   modal.querySelector('.close').onclick=()=>modal.close();
   modal.onclick=e=>{
+    if(e.target!==modal)return;
     const r=modal.getBoundingClientRect();
     if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)modal.close();
   };

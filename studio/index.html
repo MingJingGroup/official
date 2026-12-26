@@ -93,7 +93,9 @@ dialog p{margin:12px 0;font-size:15px}dialog strong{color:var(--green);overflow-
 #delivery{font-weight:600;color:#155b4c;overflow-wrap:anywhere}
 #progress{width:100%;height:9px;accent-color:var(--green)}
 @media(max-width:900px){.dock{gap:8px}.dock .submit,.dock #localZip{width:auto;flex:1;padding:13px 2px;margin:0;font-size:14px}.dock .mobileCount{display:none}}
-</style></head>
+</style>
+<script defer src="../image-preview.js?v=1"></script>
+</head>
 <body>
 <header><div class="bar"><div class="brand"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" fill="#174f46" rx="14"/><path d="M13 51V26L32 12L51 26V51H35V35H13M25 51H13" stroke="#f7e3c4" fill="none" stroke-width="3.7"/></svg>明境设计<span>设计我的家</span></div><nav class="intake-nav"><a href="../">明境官网</a><a href="../dongmazhai-home/">返回看房</a><a href="#designer">联系设计师</a></nav></div></header>
 <main>
@@ -166,7 +168,7 @@ dialog p{margin:12px 0;font-size:15px}dialog strong{color:var(--green);overflow-
 </section>
 </div>
 <aside>
-<div class="card receipt"><img src="../dongmazhai-home/img/B00-still.webp" alt="原木客厅设计案例"><div class="summary"><h2>你的需求包</h2>
+<div class="card receipt"><img data-preview src="../dongmazhai-home/img/B00-still.webp" alt="原木客厅设计案例"><div class="summary"><h2>你的需求包</h2>
 <div class="summaryItem"><span>原始户型图</span><b id="sumPlan">待上传</b></div>
 <div class="summaryItem"><span>门窗资料</span><b id="sumWindow">未添加</b></div>
 <div class="summaryItem"><span>风格</span><b id="sumStyle">未指定</b></div>
@@ -180,7 +182,7 @@ dialog p{margin:12px 0;font-size:15px}dialog strong{color:var(--green);overflow-
 </aside>
 </form>
 <section id="designer" aria-label="设计师联系方式"><div class="business-card">
-<a href="../dongmazhai-home/img/wechat.jpg" target="_blank" rel="noopener" aria-label="查看微信二维码原图"><img src="../dongmazhai-home/img/wechat.jpg" alt="XM-W 微信二维码"></a>
+<button type="button" data-preview="wechat" aria-label="放大微信二维码"><img src="../dongmazhai-home/img/wechat.jpg" alt="XM-W 微信二维码"></button>
 <div><b>微信联系设计师</b><small>扫码或长按识别，发送需求包</small><a href="tel:17610241135">17610241135</a><a href="mailto:510846302@qq.com">510846302@qq.com</a></div>
 </div></section><footer>如有多层，请按楼层顺序选择图纸。离开页面前记得保存需求包。</footer>
 </main>
@@ -191,7 +193,7 @@ dialog p{margin:12px 0;font-size:15px}dialog strong{color:var(--green);overflow-
 <p hidden id="privateNotice">此包包含你的生辰信息，请勿转发到群聊或公开页面。</p><div class="actions"><button id="share" type="button" class="solid" hidden>分享文件，选择微信</button><button id="save" type="button" class="outline">再次下载需求包</button></div>
 <div id="shareError" class="err" role="status"></div>
 <div class="business-card">
-<a href="../dongmazhai-home/img/wechat.jpg" target="_blank" rel="noopener" aria-label="查看微信二维码原图"><img src="../dongmazhai-home/img/wechat.jpg" alt="XM-W 微信二维码"></a>
+<button type="button" data-preview="wechat" aria-label="放大微信二维码"><img src="../dongmazhai-home/img/wechat.jpg" alt="XM-W 微信二维码"></button>
 <div><b>微信联系设计师</b><small>扫码或长按识别，发送需求包</small><a href="tel:17610241135">17610241135</a><a href="mailto:510846302@qq.com">510846302@qq.com</a></div>
 </div><p class="smalltxt">找不到下载文件时，可在系统浏览器打开本页后生成，或到「文件」中的下载目录查找。</p></dialog>
 <noscript>生成需求包需要开启浏览器 JavaScript。</noscript>
@@ -333,6 +335,9 @@ dialog p{margin:12px 0;font-size:15px}dialog strong{color:var(--green);overflow-
         view.onclick=()=>{
           $('picture').src=asset.url;$('previewName').textContent=asset.file.name;$('preview').showModal();
         };row.append(view);
+        const thumb=row.querySelector('img');
+        thumb.style.cursor='zoom-in';
+        thumb.onclick=view.onclick;
       }
       const del=document.createElement('button');del.className='remove';del.type='button';del.textContent='移除';
       del.setAttribute('aria-label','移除 '+asset.file.name);

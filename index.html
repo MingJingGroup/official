@@ -11,10 +11,11 @@
 <script src="./journey/gate.js?v=styles1" data-view="business"></script>
 <link rel="stylesheet" href="./journey/switch.css?v=styles1">
 <link rel="preload" href="./journey/art/studio.jpg" as="image">
-<link rel="stylesheet" href="main.css?v=styles1">
+<link rel="stylesheet" href="main.css?v=preview1">
 <script defer src="./inbox.js?v=2"></script>
 <script defer src="./journey/camp.js?v=styles1"></script>
 <script defer src="main.js?v=styles1"></script>
+<script defer src="./image-preview.js?v=1"></script>
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
@@ -44,7 +45,7 @@
 </header>
 <main>
 <section id="home" class="hero" aria-label="明境业务图集">
- <div id="cover"><img src="./journey/art/studio.jpg" fetchpriority="high" alt="明境设计 · 设计工作室"></div>
+ <button type="button" id="cover" data-preview aria-label="放大首页图片"><img src="./journey/art/studio.jpg" fetchpriority="high" alt="明境设计 · 设计工作室"></button>
  <div class="wrap hero-inner">
  <div class="intro">
   <div class="tour-line"><p class="kicker">MINGJING</p><a id="tourReplay" href="./journey/" data-view="simple"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M4 11a8 8 0 1 1 1.5 6M4 4v7h7"/></svg>重播开场</a></div>
@@ -81,7 +82,7 @@
   <div id="compare">
    <img id="night" src="./dongmazhai-home/img/B00-night.webp" loading="lazy" alt="原木家宅客厅夜景设计效果">
    <img id="day" src="./dongmazhai-home/img/B00-still.webp" loading="lazy" alt="原木家宅客厅日景设计效果">
-   <span class="day-tag">日景</span><span class="night-tag">夜景</span>
+   <button type="button" class="day-tag" data-preview="day" aria-label="放大日景">日景 ＋</button><button type="button" class="night-tag" data-preview="night" aria-label="放大夜景">夜景 ＋</button>
    <div id="line"><span><svg viewBox="0 0 24 24"><path d="m8 8-4 4 4 4m8-8 4 4-4 4"/></svg></span></div>
    <input id="split" aria-label="拖动对比日景与夜景" type="range" min="0" max="100" value="57">
   </div>
@@ -103,7 +104,7 @@
   <a href="./dongmazhai-home/construction/"><svg><use href="#book"/></svg><h4>交给师傅的那一份</h4><p>油漆、木作、电气、给排水等分册说明，搭配节点与排砖图。</p><span>查看施工明细 <svg><use href="#diag"/></svg></span></a>
  </div>
  <div class="details">
-  <img src="./dongmazhai-home/img/B01-still.webp" loading="lazy" alt="客厅书架前的浅色三人沙发与茶柜">
+  <img data-preview src="./dongmazhai-home/img/B01-still.webp" loading="lazy" alt="客厅书架前的浅色三人沙发与茶柜">
   <div><span class="micro">选购细节　/　家具清单</span>
    <h3>一张沙发，差了 17 厘米。</h3>
    <p>这款三人沙发看起来很合适，参考款却比设计预留的进深多了 170 毫米。选购前多对一遍，通道就能少挤一点。</p>
@@ -125,7 +126,7 @@
   <div class="eyebrow">02 <i></i> 明境科技 <span>DIGITAL PRODUCTS</span></div>
   <div class="product">
    <div class="words"><h2>给好点子，<br>一个好用的界面。</h2>
-   <img class="team-image" src="./journey/art/lab.jpg" alt="虚拟现实试验室" loading="lazy">
+   <img data-preview class="team-image" src="./journey/art/lab.jpg" alt="虚拟现实试验室" loading="lazy">
     <p>想让顾客轻松预约，让团队少抄一遍表，或让更多人看见你的作品？我们从这一步开始，负责交互原型、视觉设计、前后端开发、测试上线和后续维护。</p>
     <div id="platforms" role="group" aria-label="选择开发服务"><button aria-pressed="true">微信小程序</button><button aria-pressed="false">App</button><button aria-pressed="false">网站</button></div>
     <p id="platformText" aria-live="polite">扫码进店、挑选服务、预约时间。后台查看排期、管理订单，适合门店与工作室。</p>
@@ -176,7 +177,7 @@
  <div class="words">
   <div class="eyebrow">03 <i></i> 明境咨询 <span>SELF DISCOVERY</span></div>
   <h2>给心情，留一点空间。</h2>
-   <img class="team-image" src="./journey/art/listen.jpg" alt="窗边的倾听与交流" loading="lazy">
+   <img data-preview class="team-image" src="./journey/art/listen.jpg" alt="窗边的倾听与交流" loading="lazy">
   <p>用微信小程序完成问卷，读一份说得明白的个人报告。了解近期感受，找到可以尝试的日常调整，也可以了解如何寻求专业帮助。</p>
   <details open><summary>报告里有什么？</summary><p>按维度解读作答，提供自我观察提示、生活建议和就诊方向。测评仅用于自我了解，诊断与治疗建议需由专业医疗人员评估。</p></details>
   <details><summary>命理、五行与风水</summary><p>如有兴趣，可以单独咨询传统文化中的五行意象、居住风水与命理解读。民俗内容仅供文化参考，与测评评分、诊疗建议分开。</p></details>
@@ -202,14 +203,14 @@
   <div class="words">
    <div class="eyebrow">04 <i></i> 明境影视 <span>FILM</span></div>
    <h2>镜头一转，换个世界。</h2>
-   <img class="team-image" src="./journey/art/on-set.jpg" alt="古桥场景的片场示意" loading="lazy">
+   <img data-preview class="team-image" src="./journey/art/on-set.jpg" alt="古桥场景的片场示意" loading="lazy">
    <p>从一座月下古桥，到行星上空，再到古罗马。试着切换分镜，看看一道光如何串起三个时空。</p>
    <p>从短视频、产品演示到品牌短片，可按需提供分镜、素材剪辑、调色、字幕与多平台成片。</p>
    <button class="link ask" data-topic="视频制作">聊聊你想拍的片子 <svg><use href="#arrow"/></svg></button>
   </div>
   <figure class="filmstrip">
    <figcaption>明境影视　/　分镜示例 <span id="shotNo">01　月下古桥</span></figcaption>
-   <img id="shot" loading="lazy" src="./journey/art/film-bridge.jpg" alt="月下古桥">
+   <img data-preview id="shot" loading="lazy" src="./journey/art/film-bridge.jpg" alt="月下古桥">
    <div id="frames" aria-label="选择分镜">
     <button type="button" aria-pressed="true"><img src="./journey/art/film-bridge.jpg" loading="lazy" alt=""><span>01　月下古桥</span></button>
     <button type="button" aria-pressed="false"><img src="./journey/art/film-space.jpg" loading="lazy" alt=""><span>02　星际远航</span></button>
@@ -222,7 +223,7 @@
  <div class="words">
   <div class="eyebrow">05 <i></i> 明境创意 <span>STORIES</span></div>
   <h2>一句话，有好几种写法。</h2>
-   <img class="team-image" src="./journey/art/script.jpg" alt="桌上的手写剧本和分镜草图" loading="lazy">
+   <img data-preview class="team-image" src="./journey/art/script.jpg" alt="桌上的手写剧本和分镜草图" loading="lazy">
   <p>带着一个主题来，或者带来一份还没理顺的草稿。我们一起找出故事里最打动人的细节，把它写成品牌文案、人物故事、短视频脚本或完整剧本。</p>
   <button class="link ask" data-topic="写作与剧本">说说创作想法 <svg><use href="#arrow"/></svg></button>
  </div>
@@ -246,7 +247,7 @@
     <div class="campLinks"><a class="link" href="mailto:510846302@qq.com?subject=明境教育咨询">邮件联系 ↗</a><a class="link" href="#contact">电话与微信 ↓</a></div>
    </div>
    <figure class="campView">
-    <div id="campMedia"><img id="campImage" loading="lazy" src="./journey/art/camp-study.jpg" alt="自习陪伴活动示意"></div>
+    <div id="campMedia"><img data-preview id="campImage" loading="lazy" src="./journey/art/camp-study.jpg" alt="自习陪伴活动示意"></div>
     <figcaption><span id="campLabel">01　自习陪伴</span>活动示意，暂未开放报名</figcaption>
    </figure>
   </div>
@@ -264,7 +265,7 @@
    <div><p class="kicker">GET IN TOUCH</p><h2>聊聊你的计划。</h2>
    <div class="buttons"><a class="btn primary" href="./studio/">设计我的家 <svg><use href="#arrow"/></svg></a><button class="btn outline ask" data-topic="室内外设计">在线咨询 <svg><use href="#diag"/></svg></button></div></div>
    <div class="connections"><span>电话</span><a href="tel:17610241135">17610241135</a><span>邮箱</span><a href="mailto:510846302@qq.com">510846302@qq.com</a></div>
-   <a href="./dongmazhai-home/img/wechat.jpg" target="_blank" rel="noopener" class="qr"><img loading="lazy" src="./dongmazhai-home/img/wechat.jpg" alt="明境微信联系人 XM-W 的二维码">扫码或长按添加微信</a>
+   <button type="button" data-preview="wechat" aria-label="放大微信二维码" class="qr"><img loading="lazy" src="./dongmazhai-home/img/wechat.jpg" alt="明境微信联系人 XM-W 的二维码">点击放大微信二维码</button>
   </div>
   <div class="bottom"><a class="logo" href="#home"><svg><use href="#mark"/></svg><span>明境<small>MINGJING</small></span></a><a href="./console/">业务控制台</a><span>© 明境</span><a href="#home">返回顶部 ↑</a></div>
  </div>
@@ -284,7 +285,7 @@
    <button id="send" class="btn primary" type="submit">提交咨询</button>
  </form>
  <div id="received" hidden role="status"></div>
- <details id="wechatCard"><summary>也可以微信联系</summary><img src="./dongmazhai-home/img/wechat.jpg" alt="微信二维码 XM-W" loading="lazy"><p>扫码或长按添加微信</p>
+ <details id="wechatCard"><summary>也可以微信联系</summary><button type="button" data-preview="wechat" aria-label="放大微信二维码"><img src="./dongmazhai-home/img/wechat.jpg" alt="微信二维码 XM-W" loading="lazy"></button><p>点击放大微信二维码</p>
  <div class="direct"><a href="tel:17610241135">17610241135</a><a href="mailto:510846302@qq.com">510846302@qq.com</a></div></details>
 </dialog>
 <script defer src="./member.js?v=materials4"></script></body></html>
