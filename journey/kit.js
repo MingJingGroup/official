@@ -82,16 +82,135 @@ window.makeStage = function makeStage(renderer, screen) {
   const wood=mat(0xffffff,{map:grain,roughness:.67});
   function plant(parent,x,y,z,h=1.2){
     const g=group(parent,x,y,z);g.scale.setScalar(h);
-    cyl(g,0xccb9a1,0,.123,0,.144,.098,.246);
-    cyl(g,0x493421,0,.246,0,.14,.14,.011);
-    for(let i=0;i<13;i++){
-      const a=i*2.4, k=(i%5)*.037, dx=Math.cos(a), dz=Math.sin(a);
-      const stem=cyl(g,0x365540,dx*.07,.46-k/2,dz*.07,.004,.006,.48-k,6);
-      stem.rotation.z=-dx*.33;stem.rotation.x=dz*.33;
-      const leaf=sphere(g,[0x305e43,0x65904c,0x447641][i%3],dx*.168,.75-k*1.5,dz*.168,.076,.214,.019);
-      leaf.rotation.order='YXZ';leaf.rotation.y=Math.PI/2-a;leaf.rotation.x=.45+k*4;
+    const key='ficus',tau=2*Math.PI;
+    // 同一布景共用三种叶色、砂陶、土和树皮的图集，可随父组继续合批。
+    if(!materials.has(key)){
+      const atlas=paint(1024,512,c=>{
+        for(let k=0;k<3;k++){
+          c.save();c.translate(256*k,0);
+          const color=c.createLinearGradient(0,0,256,0);
+          const [edge,lit,deep]=[['#264937','#47764b','#183927'],['#365939','#6a924e','#27462c'],['#577433','#aaba5c','#456229']][k];
+          for(const [t,col] of [[0,edge],[.34,lit],[.496,deep],[.51,edge],[.78,lit],[1,edge]])color.addColorStop(t,col);
+          c.fillStyle=color;c.fillRect(0,0,256,512);
+          const fade=c.createLinearGradient(0,0,0,512);
+          fade.addColorStop(0,'#e5ff8821');fade.addColorStop(1,'#071e214f');
+          c.fillStyle=fade;c.fillRect(0,0,256,512);
+          for(const sign of [-1,1])for(let i=0;i<16;i++){
+            const base=506-i*31+5*Math.sin(i*7+sign+k);
+            for(let j=0;j<4;j++){
+              const y=base-7*j;
+              c.beginPath();c.moveTo(128,y);
+              c.bezierCurveTo(128+sign*38,y-32,128+sign*92,y-23,128+sign*124,y-68);
+              c.lineWidth=j?.9:2.1;c.strokeStyle=j?'#d4f19620':'#daed9e66';c.stroke();
+            }
+          }
+          c.beginPath();c.moveTo(124,512);c.lineTo(128,4);c.lineTo(132,512);
+          c.fillStyle='#e7e8a7bc';c.fill();c.restore();
+        }
+        const glaze=c.createLinearGradient(0,0,0,242);
+        for(const [t,col] of [[0,'#c4a885'],[.065,'#f3e5cb'],[.19,'#e6d4b7'],[.86,'#ccb497'],[1,'#967254']])glaze.addColorStop(t,col);
+        c.fillStyle=glaze;c.fillRect(768,0,256,242);
+        c.fillStyle='#483224';c.fillRect(768,242,256,122);
+        c.fillStyle='#77523a';c.fillRect(768,364,256,76);
+        c.fillStyle='#66763b';c.fillRect(768,440,256,72);
+        let state=43;
+        const noise=()=>((state=state*16807%2147483647)/2147483647);
+        for(let i=0;i<5400;i++){
+          const a=noise()*256,b=noise()*511,soil=b>244&&b<362;
+          c.fillStyle=i%3?'#210e0640':'#f9dea450';
+          c.fillRect(768+a,b,soil?1+noise()*4:.9,soil?1+noise()*3:b>365?3+noise()*9:1.1);
+        }
+      });
+      materials.set(key,mat(0xffffff,{map:atlas,side:T.DoubleSide,roughness:.62}));
     }
-    shadow(g,0,0,0,.53,.51);merge(g);return g;
+    const seed=Math.abs(Math.sin(13*x+7*z+h)*137);
+    g.rotation.y=seed;
+    const variant=Math.floor(seed)%3;
+    const geo=shape(key+variant,()=>{
+      const pos=[],tex=[],idx=[],seams=[];
+      function surface(cols,rows,point,closed=true){
+        const first=pos.length/3;
+        if(closed)for(let i=0;i<=rows;i++)seams.push(first+i*(cols+1),first+i*(cols+1)+cols);
+        for(let i=0;i<=rows;i++)for(let j=0;j<=cols;j++){
+          const [p,u,v]=point(j/cols,i/rows,i);
+          pos.push(p.x,p.y,p.z);tex.push(u/1024,1-v/512);
+          if(i&&j){
+            const n=first+i*(cols+1)+j;
+            idx.push(n-cols-2,n-cols-1,n,n-cols-2,n,n-1);
+          }
+        }
+      }
+      // 盆足、腹、翻口与内壁共用连续剖面。盆土低于口沿。
+      const profile=[[.001,0,236],[.09,0,236],[.095,.005,222],[.095,.013,216],[.104,.017,211],
+        [.109,.024,206],[.12,.077,164],[.137,.202,56],[.138,.22,44],[.141,.222,38],
+        [.144,.227,29],[.144,.242,18],[.141,.247,13],[.134,.248,10],[.13,.244,9],[.127,.207,237]];
+      surface(40,profile.length-1,(t,s,i)=>{
+        const [r,y,v]=profile[i];
+        return [new T.Vector3(Math.cos(t*tau)*r,y,Math.sin(t*tau)*r),778+236*t,v];
+      });
+      surface(40,6,(t,s)=>{
+        const dx=Math.cos(t*tau)*s,dz=Math.sin(t*tau)*s;
+        return [new T.Vector3(.13*dx,.226-.006*s+.002*Math.sin(19*dx)*Math.cos(21*dz),.13*dz),896+112*dx,303+54*dz];
+      });
+      const dir=(a,r,y)=>new T.Vector3(Math.cos(a)*r,y,Math.sin(a)*r);
+      function stem(points,r0,r1,rows,green=false){
+        const curve=new T.CatmullRomCurve3(points),axes=curve.computeFrenetFrames(rows,false);
+        const centers=curve.getSpacedPoints(rows);
+        surface(green?5:8,rows,(t,s,i)=>{
+          const r=r0+(r1-r0)*s;
+          return [centers[i].clone().addScaledVector(axes.normals[i],r*Math.cos(t*tau))
+            .addScaledVector(axes.binormals[i],r*Math.sin(t*tau)),779+230*t,(green?449:373)+53*s];
+        });
+        return curve;
+      }
+      const trunk=stem([dir(0,0,.21),dir(2,.026,.36),dir(1,.023,.52),dir(-1,.025,.664),dir(.18,.042,.765)],.013,.003,20);
+      function foliage(branch,count,offset,phase){
+        for(let k=0;k<count;k++){
+          const t=k/(count-1),a=phase+2.4*k+.24*Math.sin(5*k+variant);
+          const base=branch.getPointAt(offset+(1-offset)*t);
+          const start=base.clone().add(dir(a,.038+.012*(1-t),.021+.018*t));
+          stem([base,base.clone().add(dir(a,.026,.009)),start],.0035,.0019,3,true);
+          // 新叶向上，成熟叶外展下垂。纵向拱起，主脉两侧微折，叶尖渐扭转。
+          const high=branch===trunk&&k===count-1;
+          const pitch=high?1.22:.08+t*.69+.19*Math.cos(3*a);
+          const length=high?.174:.156+.04*Math.sin(a*7)+.014*(1-t);
+          const width=length*(.28+.03*Math.cos(2*a));
+          const across=dir(a+Math.PI/2,1,0),normal=dir(a,-Math.sin(pitch),Math.cos(pitch));
+          const axis=dir(a,Math.cos(pitch),Math.sin(pitch));
+          const tone=high?2:(k+variant+(phase>1?1:0))%2;
+          surface(8,15,(u,v)=>{
+            const q=u*2-1,span=Math.max(.001,Math.sin(v*Math.PI))**.69;
+            const w=width*span*(1+.13*Math.sin(tau*v)+.05*Math.sin(14*v+a));
+            const bend=length*(.15*Math.sin(v*Math.PI)-.082*v*v);
+            const roll=.32*Math.sin(a+v*2.7)+.18*Math.sin(3*a);
+            const p=start.clone().addScaledVector(axis,length*v)
+              .addScaledVector(across,q*w+length*.05*Math.sin(a)*v*v)
+              .addScaledVector(normal,bend+w*(.21*Math.abs(q)+roll*q+.065*q*q*Math.sin(v*14+a)));
+            return [p,tone*256+10+236*u,502-492*v];
+          },false);
+        }
+      }
+      foliage(trunk,9,.4,variant*.82);
+      for(let k=0;k<3;k++){
+        const a=k*2.12+variant*.41,b=trunk.getPointAt(.21+.139*k);
+        const twig=stem([b,b.clone().add(dir(a,.062,.065)),b.clone().add(dir(a+.18,.091,.161)),
+          b.clone().add(dir(a-.08,.102,.208))],.006,.0026,9);
+        foliage(twig,5,.21,a+.46);
+      }
+      const m=new T.BufferGeometry();
+      m.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+      m.setAttribute('uv',new T.Float32BufferAttribute(tex,2));
+      m.setIndex(idx);m.computeVertexNormals();
+      // 展开图在周向断开，圆盆和枝条的接缝仍共用法线。
+      const n=m.attributes.normal,left=new T.Vector3(),right=new T.Vector3();
+      for(let i=0;i<seams.length;i+=2){
+        left.fromBufferAttribute(n,seams[i]).add(right.fromBufferAttribute(n,seams[i+1])).normalize();
+        n.setXYZ(seams[i],left.x,left.y,left.z);n.setXYZ(seams[i+1],left.x,left.y,left.z);
+      }
+      return m;
+    });
+    mesh(g,materials.get(key),geo,0,0,0);
+    shadow(g,0,0,0,.53,.51);return g;
   }
   // 沿轮廓放样外套，按坐姿重新定位髋、膝、肘，避免把站姿人物压扁。
   function person(parent,x,y,z,{yaw=0,height=1.76,shirt=0x34485b,pants=0x25293a,hair=0x282525,skin=0xe8ad82,seated=false,style=0,pose='idle',hideArm=0}={}){
@@ -280,7 +399,7 @@ window.makeStage = function makeStage(renderer, screen) {
     root.updateWorldMatrix(true,true);
     const inv=root.matrixWorld.clone().invert(),batches=new Map();
     root.traverseVisible(o=>{
-      if(!o.isMesh||o.isInstancedMesh||o.children.length||Array.isArray(o.material))return;
+      if(!o.isMesh||o.isSkinnedMesh||o.isInstancedMesh||o.children.length||Array.isArray(o.material))return;
       const m=o.material,a=o.geometry.attributes;
       if(m.transparent||m.isShaderMaterial||m.vertexColors||!a.position||!a.normal||!a.uv)return;
       if(!batches.has(m))batches.set(m,[]);
@@ -324,11 +443,13 @@ window.makeStage = function makeStage(renderer, screen) {
       if(o.geometry)used.add(o.geometry);
       if(o.material)for(const m of [].concat(o.material)){
         used.add(m);
-        for(const value of Object.values(m))if(value?.isTexture&&value!==screen)used.add(value);
+        for(const value of Object.values(m))if(value?.isTexture&&value!==screen&&value!==api.garden&&!api.films?.includes(value))used.add(value);
       }
     });
     for(const resource of used)resource.dispose();
     used.clear();
   }
-  return {scene,camera,renderer,screen,group,mat,box,cyl,sphere,person,label,shadow,plant,wood,sky,view,merge,hemi,sun,dispose};
+  const api={scene,camera,renderer,screen,group,mat,box,cyl,sphere,person,label,shadow,plant,wood,sky,view,merge,hemi,sun,dispose};
+  api.person=(...args)=>window.MJActors?.place(api,...args)||person(...args);
+  return api;
 };

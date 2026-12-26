@@ -78,7 +78,7 @@ document.addEventListener('click',e=>{
   if(!(await request('check')).ok)throw Error('请重新登录');
   stop=new AbortController();
   try{
-   const {build}=await import(new URL('pack.js?v=materials3',site));
+   const {build}=await import(new URL('pack.js?v=materials4',site));
    const zip=await build(site,readFile,stop.signal,t=>msg.textContent=t);
    deliver(zip,'明境-原木家宅-全套素材.zip')
   }finally{stop.abort();stop=null}

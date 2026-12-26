@@ -5,10 +5,13 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>明境 MINGJING · 创始人视角</title>
 <link rel="icon" href="../mark.svg">
+<link rel="preload" as="image" href="./art/threshold.jpg" fetchpriority="high">
 <link rel="stylesheet" href="./tour.css">
 <link rel="stylesheet" href="./range.css">
 <script defer src="../dongmazhai-home/js/three.min.js"></script>
 <script defer src="./kit.js"></script>
+<script defer src="./actors.js"></script>
+<script defer src="./stills.js"></script>
 <script defer src="./architecture.js"></script>
 <script defer src="./visions.js"></script>
 <script defer src="./range.js"></script>
@@ -22,9 +25,14 @@
 </svg>
 <div id="world">
  <canvas id="space" aria-hidden="true"></canvas>
+ <div id="stills" aria-hidden="true"></div>
  <div id="shading"></div><div id="visor"></div><div id="cut"></div>
  <header><div class="brand"><svg viewBox="0 0 54 48" aria-hidden="true"><path d="M3 43V23L20 6l17 17v20H3ZM16 43V23L33 6l17 17v20H37M26.5 43V28"/><circle cx="45" cy="8" r="3.5"/></svg><strong>明境</strong><span>MINGJING</span></div></header>
  <main id="hud" hidden>
+  <div id="modes" role="group" aria-label="镜头表现方式" hidden>
+   <button id="photoMode" aria-pressed="true">写实分镜</button>
+   <button id="liveMode" aria-pressed="false">三维漫游</button>
+  </div>
   <nav aria-label="楼层导航" id="floors"></nav>
   <section class="scene-copy" aria-live="polite" aria-atomic="true">
    <div class="chapter" id="chapter"></div><h1 id="headline"></h1><p id="summary"></p>

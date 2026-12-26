@@ -48,3 +48,16 @@
 !/journey/tour.css
 !/journey/range.js
 !/journey/range.css
+
+!/journey/art/
+/journey/art/*
+!/journey/art/*.jpg
+!/journey/actors.js
+!/journey/stills.js
+!/journey/cast/
+/journey/cast/*
+!/journey/cast/*.webp
+!/journey/cast/models.js
+!/journey/cast/SOURCES.md
+!/dongmazhai-home/img/garden.jpg
+!/dongmazhai-home/img/oak.jpg
