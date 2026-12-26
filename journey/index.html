@@ -3,13 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>明境 MINGJING · 创始人视角</title>
+<title>明境 MINGJING · 简约风</title>
+<meta name="description" content="明境 MINGJING。让好创意，走进日常。随镜头走进明境设计、明境科技、明境咨询、明境影视、明境创意和筹备中的明境教育。">
+<script src="./gate.js?v=styles1" data-view="simple"></script>
+<link rel="stylesheet" href="./switch.css?v=styles1">
 <link rel="icon" href="../mark.svg">
-<link rel="stylesheet" href="./tour.css?v=frames1">
+<link rel="stylesheet" href="./tour.css?v=styles1">
 <link rel="stylesheet" href="./range.css">
 <script defer src="./range.js"></script>
-<script defer src="./stills.js?v=frames1"></script>
-<script defer src="./tour.js?v=frames1"></script>
+<script defer src="./stills.js?v=styles1"></script>
+<script defer src="./camp.js?v=styles1"></script>
+<script defer src="./tour.js?v=styles1"></script>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -24,6 +28,7 @@
   <nav aria-label="楼层导航" id="floors"></nav>
   <section class="scene-copy" aria-live="polite" aria-atomic="true">
    <div class="chapter" id="chapter"></div><h1 id="headline"></h1><p id="summary"></p>
+   <div id="services"></div>
   </section>
   <button id="point" hidden><i><svg><use href="#plus"/></svg></i><span></span></button>
   <div id="vrNav" hidden aria-label="切换眼镜场景"></div>
@@ -33,7 +38,7 @@
   </div>
  </main>
  <div id="retry" hidden role="status">画面暂未载入<button>重新加载</button><button>下一幕</button></div>
- <div id="outro" hidden><div>明境 MINGJING</div><h2>让好创意，走进日常。</h2></div>
+ <div id="outro" hidden><div>明境 MINGJING</div><h2>让好创意，走进日常。</h2><button id="outroContact">联系明境 <svg><use href="#arrow"/></svg></button></div>
  <div id="game" hidden>
   <div id="range" role="group" aria-label="能量靶场"></div>
   <div id="stats" aria-live="polite"></div>
@@ -41,16 +46,24 @@
  </div>
 </div>
 <div id="loading" role="status"><div>明境 <small>MINGJING</small></div><b></b><p>正在走近明境…</p></div>
-<section id="preview" hidden role="dialog" aria-modal="true" aria-labelledby="cardTitle">
- <article>
-  <button class="close" aria-label="关闭预览"><svg><use href="#plus"/></svg></button>
-  <div id="plate"><img id="picture" alt=""><div id="tabs"></div></div>
-  <div class="text"><div id="category" class="chapter"></div><h2 id="cardTitle"></h2>
-   <p id="description"></p><small id="notice"></small>
-   <div class="cardButtons"><button id="back">返回游览</button><a href="../dongmazhai-home/" target="_blank" rel="noopener">查看完整案例 <svg><use href="#arrow"/></svg></a></div>
+<div class="utilities">
+ <div class="view-switch" role="group" aria-label="官网风格"><span aria-current="page">简约风</span><a id="business" href="../#home" data-view="business" title="切换到商务风">商务风</a></div>
+ <button id="contactBtn" aria-haspopup="dialog">联系我们</button>
+</div>
+<dialog id="contactCard" aria-labelledby="contactTitle">
+ <button class="close" aria-label="关闭联系方式"><svg><use href="#plus"/></svg></button>
+ <small>明境 MINGJING</small>
+ <h2 id="contactTitle">联系明境</h2><p id="contactNote"></p>
+ <div class="contactInfo">
+  <div>
+   <span>电话</span><a href="tel:17610241135">17610241135</a>
+   <span>邮箱</span><a id="contactMail" href="mailto:510846302@qq.com">510846302@qq.com</a>
   </div>
- </article>
-</section>
-<a id="skip" href="../#home" target="_top">跳过动画，直接进入官网<svg viewBox="0 0 24 24"><path d="M4 6l6 6-6 6M12 6l6 6-6 6"/></svg></a>
+  <a class="wechat" href="../dongmazhai-home/img/wechat.jpg" target="_blank" rel="noopener">
+   <img loading="lazy" src="../dongmazhai-home/img/wechat.jpg" alt="明境联系人的微信二维码">扫码或长按添加微信
+  </a>
+ </div>
+ <div class="contactActions"><a id="inquire" href="../#contact">在线咨询</a><a href="../studio/" id="startHome">设计我的家 ↗</a></div>
+</dialog>
 </body>
 </html>

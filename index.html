@@ -4,17 +4,19 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#213e34">
-<meta name="description" content="明境主营室内外设计，也提供 IT 开发、心理测评与民俗文化咨询、视频制作、剧本与内容创作。浏览住宅全景、施工图和互动案例，在线提交你的需求。">
+<meta name="description" content="明境主营室内外设计，也提供 IT 开发、心理测评与民俗文化咨询、视频制作、剧本与内容创作。明境教育正在筹备周末与假期托管。浏览住宅全景、施工图和互动案例，在线提交你的需求。">
 <meta name="referrer" content="no-referrer">
-<title>明境 ｜ 室内外设计 · 科技 · 咨询 · 影视 · 创意</title>
+<title>明境 MINGJING · 商务风 ｜ 设计 · 科技 · 咨询 · 影视 · 创意 · 教育</title>
 <link rel="icon" href="mark.svg" type="image/svg+xml">
-<link rel="preload" href="./dongmazhai-home/img/A22-still.webp" as="image">
-<link rel="stylesheet" href="main.css?v=mj7">
+<script src="./journey/gate.js?v=styles1" data-view="business"></script>
+<link rel="stylesheet" href="./journey/switch.css?v=styles1">
+<link rel="preload" href="./journey/art/studio.jpg" as="image">
+<link rel="stylesheet" href="main.css?v=styles1">
 <script defer src="./inbox.js?v=2"></script>
-<script defer src="main.js?v=mj6"></script>
+<script defer src="./journey/camp.js?v=styles1"></script>
+<script defer src="main.js?v=styles1"></script>
 </head>
 <body>
-<script src="./journey/gate.js"></script>
 <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
  <symbol id="mark" viewBox="0 0 54 48"><g stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M3 43V23L20 6l17 17v20H3ZM16 43V23L33 6l17 17v20H37M26.5 43V28"/><circle cx="45" cy="8" r="3.5" fill="currentColor" stroke="none"/></g></symbol>
  <symbol id="still" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2.5"/><circle cx="8" cy="9.5" r="1.5"/><path d="m3 17 4-3.5 3 2.5 5.8-6 6.2 6.5"/></symbol>
@@ -33,20 +35,21 @@
  <div class="wrap bar">
  <a class="logo" href="#home" aria-label="明境首页"><svg><use href="#mark"/></svg><span>明境<small>MINGJING</small></span></a>
  <nav id="nav" aria-label="网站导航">
-  <a href="#home" aria-current="location">首页</a><a href="#space">明境设计</a><a href="#digital">明境科技</a><a href="#mind">明境咨询</a><a href="#film">明境影视</a><a href="#creative">明境创意</a><a href="#about">关于明境</a>
+  <a href="#home" aria-current="location">首页</a><a href="#space">明境设计</a><a href="#digital">明境科技</a><a href="#mind">明境咨询</a><a href="#film">明境影视</a><a href="#creative">明境创意</a><a href="#education">明境教育</a><a href="#about">关于明境</a>
  </nav>
+ <div class="view-switch" role="group" aria-label="官网风格"><a data-view="simple" id="simple" href="./journey/" title="切换到简约风">简约风</a><span aria-current="page">商务风</span></div>
  <a class="contact-link" href="#contact">联系我们 <svg><use href="#diag"/></svg></a>
  <button id="menuToggle" aria-controls="nav" aria-expanded="false" aria-label="展开导航"><svg><use href="#menu"/></svg></button>
  </div>
 </header>
 <main>
-<section id="home" class="hero" aria-label="住宅设计作品">
- <div id="cover"><img src="./dongmazhai-home/img/A22-still.webp" fetchpriority="high" alt="原木住宅，南窗下的沙发与藏书墙"></div>
+<section id="home" class="hero" aria-label="明境业务图集">
+ <div id="cover"><img src="./journey/art/studio.jpg" fetchpriority="high" alt="明境设计 · 设计工作室"></div>
  <div class="wrap hero-inner">
  <div class="intro">
-  <div class="tour-line"><p class="kicker">MINGJING</p><button id="tourReplay" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M4 11a8 8 0 1 1 1.5 6M4 4v7h7"/></svg>重播开场</button></div>
+  <div class="tour-line"><p class="kicker">MINGJING</p><a id="tourReplay" href="./journey/" data-view="simple"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M4 11a8 8 0 1 1 1.5 6M4 4v7h7"/></svg>重播开场</a></div>
   <h1>让好创意，<br>走进日常<span>。</span></h1>
-  <p class="lead">从一张户型图，到一座住得舒服的家。<br>在明境，也可以聊技术、聊心事、拍片子、写故事。</p>
+  <p class="lead">从一张户型图，到一座住得舒服的家。<br>也可以聊开发、做测评、拍短片，或写下你的故事。</p>
   <div class="buttons destinations">
    <a class="btn primary" href="./studio/">设计我的家 <svg aria-hidden="true"><use href="#arrow"/></svg></a>
    <a class="btn outline" href="./dongmazhai-home/"><svg aria-hidden="true"><use href="#still"/></svg>去看写实图</a>
@@ -54,23 +57,24 @@
   </div>
  </div>
  <div class="reel">
-  <a href="#space" class="scroll"><svg><use href="#down"/></svg> 向下探索</a>
-  <div class="track"><span id="num">01</span><b></b>04</div>
-  <span id="caption" aria-live="polite">原木家宅 · 南窗阅读区</span>
-  <div class="arrows"><button id="prev" aria-label="上一张作品"><svg><use href="#arrow"/></svg></button><button id="next" aria-label="下一张作品"><svg><use href="#arrow"/></svg></button></div>
+  <a href="#departments" class="scroll"><svg><use href="#down"/></svg> 向下探索</a>
+  <div class="track"><span id="num">01</span><b></b>06</div>
+  <span id="caption" aria-live="polite">明境设计 · 设计工作室</span>
+  <div class="arrows"><button id="prev" aria-label="上一张图片"><svg><use href="#arrow"/></svg></button><button id="next" aria-label="下一张图片"><svg><use href="#arrow"/></svg></button></div>
  </div>
  </div>
 </section>
-<section class="wrap branches" aria-label="明境旗下品牌">
-  <a href="#space"><small>01　/　DESIGN</small><h3>明境设计 <svg><use href="#diag"/></svg></h3><p>室内外设计 · 施工交底</p></a>
-  <a href="#digital"><small>02　/　TECHNOLOGY</small><h3>明境科技 <svg><use href="#diag"/></svg></h3><p>应用开发 · 小游戏</p></a>
-  <a href="#mind"><small>03　/　CONSULTING</small><h3>明境咨询 <svg><use href="#diag"/></svg></h3><p>心理测评 · 民俗文化</p></a>
-  <a href="#film"><small>04　/　FILM</small><h3>明境影视 <svg><use href="#diag"/></svg></h3><p>视频制作 · 后期剪辑</p></a>
-  <a href="#creative"><small>05　/　STORIES</small><h3>明境创意 <svg><use href="#diag"/></svg></h3><p>文案写作 · 剧本创作</p></a>
+<section id="departments" class="wrap branches" aria-label="明境旗下品牌">
+  <a href="#space"><img src="./journey/art/landing.jpg" alt="" loading="lazy"><small>01　/　DESIGN</small><h3>明境设计 <svg><use href="#diag"/></svg></h3><p>室内外设计 · 施工交底</p></a>
+  <a href="#digital"><img src="./journey/art/beyond.jpg" alt="" loading="lazy"><small>02　/　TECHNOLOGY</small><h3>明境科技 <svg><use href="#diag"/></svg></h3><p>应用开发 · 小游戏</p></a>
+  <a href="#mind"><img src="./journey/art/tea.jpg" alt="" loading="lazy"><small>03　/　CONSULTING</small><h3>明境咨询 <svg><use href="#diag"/></svg></h3><p>心理测评 · 民俗文化</p></a>
+  <a href="#film"><img src="./journey/art/film-bridge.jpg" alt="" loading="lazy"><small>04　/　FILM</small><h3>明境影视 <svg><use href="#diag"/></svg></h3><p>视频制作 · 后期剪辑</p></a>
+  <a href="#creative"><img src="./journey/art/writers.jpg" alt="" loading="lazy"><small>05　/　STORIES</small><h3>明境创意 <svg><use href="#diag"/></svg></h3><p>文案写作 · 剧本创作</p></a>
+  <a href="#education"><img src="./journey/art/camp-visit.jpg" alt="" loading="lazy"><small>06　/　EDUCATION</small><h3>明境教育 <svg><use href="#diag"/></svg></h3><p>周末与假期托管 · 筹备中</p></a>
 </section>
 <section id="space" class="wrap chapter">
  <div class="eyebrow">01 <i></i> 明境设计 <span>SPACE DESIGN</span></div>
- <div class="heading"><h2>先走进新家，再决定怎么装。</h2><a href="./dongmazhai-home/" class="link">浏览完整案例 <svg><use href="#diag"/></svg></a></div>
+ <div class="heading"><h2>先走进新家，再决定怎么装。</h2><a href="./dongmazhai-home/" class="link">项目案例 <svg><use href="#diag"/></svg></a></div>
  <p class="desc">自建房、毛坯房、老房翻新，都可以从一张户型图开始。预算有限，先把钱花在住得舒服的地方。从庭院到卧室，我们用同一套毫米坐标安排门窗、家具和灯位。先在 3D 模型里走一遍，再对照全景和施工图，把容易返工的细节提前看清楚。</p>
  <button class="link ask" data-topic="室内外设计">先聊聊设计需求 ↗</button>
  <div class="case-grid">
@@ -121,6 +125,7 @@
   <div class="eyebrow">02 <i></i> 明境科技 <span>DIGITAL PRODUCTS</span></div>
   <div class="product">
    <div class="words"><h2>给好点子，<br>一个好用的界面。</h2>
+   <img class="team-image" src="./journey/art/lab.jpg" alt="虚拟现实试验室" loading="lazy">
     <p>想让顾客轻松预约，让团队少抄一遍表，或让更多人看见你的作品？我们从这一步开始，负责交互原型、视觉设计、前后端开发、测试上线和后续维护。</p>
     <div id="platforms" role="group" aria-label="选择开发服务"><button aria-pressed="true">微信小程序</button><button aria-pressed="false">App</button><button aria-pressed="false">网站</button></div>
     <p id="platformText" aria-live="polite">扫码进店、挑选服务、预约时间。后台查看排期、管理订单，适合门店与工作室。</p>
@@ -171,6 +176,7 @@
  <div class="words">
   <div class="eyebrow">03 <i></i> 明境咨询 <span>SELF DISCOVERY</span></div>
   <h2>给心情，留一点空间。</h2>
+   <img class="team-image" src="./journey/art/listen.jpg" alt="窗边的倾听与交流" loading="lazy">
   <p>用微信小程序完成问卷，读一份说得明白的个人报告。了解近期感受，找到可以尝试的日常调整，也可以了解如何寻求专业帮助。</p>
   <details open><summary>报告里有什么？</summary><p>按维度解读作答，提供自我观察提示、生活建议和就诊方向。测评仅用于自我了解，诊断与治疗建议需由专业医疗人员评估。</p></details>
   <details><summary>命理、五行与风水</summary><p>如有兴趣，可以单独咨询传统文化中的五行意象、居住风水与命理解读。民俗内容仅供文化参考，与测评评分、诊疗建议分开。</p></details>
@@ -195,18 +201,19 @@
  <div class="wrap chapter product">
   <div class="words">
    <div class="eyebrow">04 <i></i> 明境影视 <span>FILM</span></div>
-   <h2>把一天，剪成一分钟。</h2>
-   <p>七级石阶，晨光里的茶桌，晚饭后亮起的一盏灯。拍一座房子，我们会先找到人愿意停下来看的一刻。</p>
+   <h2>镜头一转，换个世界。</h2>
+   <img class="team-image" src="./journey/art/on-set.jpg" alt="古桥场景的片场示意" loading="lazy">
+   <p>从一座月下古桥，到行星上空，再到古罗马。试着切换分镜，看看一道光如何串起三个时空。</p>
    <p>从短视频、产品演示到品牌短片，可按需提供分镜、素材剪辑、调色、字幕与多平台成片。</p>
    <button class="link ask" data-topic="视频制作">聊聊你想拍的片子 <svg><use href="#arrow"/></svg></button>
   </div>
   <figure class="filmstrip">
-   <figcaption>原木家宅　/　分镜示例 <span id="shotNo">01　—　清晨 · 入户</span></figcaption>
-   <img id="shot" loading="lazy" src="./dongmazhai-home/img/A19-still.webp" alt="清晨 · 入户">
+   <figcaption>明境影视　/　分镜示例 <span id="shotNo">01　月下古桥</span></figcaption>
+   <img id="shot" loading="lazy" src="./journey/art/film-bridge.jpg" alt="月下古桥">
    <div id="frames" aria-label="选择分镜">
-    <button type="button" aria-pressed="true" data-src="A19-still"><img src="./dongmazhai-home/img/A19-thumb.webp" loading="lazy" alt=""><span>01　清晨 · 入户</span></button>
-    <button type="button" aria-pressed="false" data-src="B00-still"><img src="./dongmazhai-home/img/B00-thumb.webp" loading="lazy" alt=""><span>02　午后 · 围坐</span></button>
-    <button type="button" aria-pressed="false" data-src="B00-night"><img src="./dongmazhai-home/img/B00-darkthumb.webp" loading="lazy" alt=""><span>03　入夜 · 归家</span></button>
+    <button type="button" aria-pressed="true"><img src="./journey/art/film-bridge.jpg" loading="lazy" alt=""><span>01　月下古桥</span></button>
+    <button type="button" aria-pressed="false"><img src="./journey/art/film-space.jpg" loading="lazy" alt=""><span>02　星际远航</span></button>
+    <button type="button" aria-pressed="false"><img src="./journey/art/film-rome.jpg" loading="lazy" alt=""><span>03　古罗马</span></button>
    </div>
   </figure>
  </div>
@@ -215,6 +222,7 @@
  <div class="words">
   <div class="eyebrow">05 <i></i> 明境创意 <span>STORIES</span></div>
   <h2>一句话，有好几种写法。</h2>
+   <img class="team-image" src="./journey/art/script.jpg" alt="桌上的手写剧本和分镜草图" loading="lazy">
   <p>带着一个主题来，或者带来一份还没理顺的草稿。我们一起找出故事里最打动人的细节，把它写成品牌文案、人物故事、短视频脚本或完整剧本。</p>
   <button class="link ask" data-topic="写作与剧本">说说创作想法 <svg><use href="#arrow"/></svg></button>
  </div>
@@ -223,9 +231,30 @@
  <blockquote id="copySample" aria-live="polite">灯一亮，桌子就小了。<br>一家人又挤在了一起。</blockquote>
  </div>
 </section>
+<section id="education" aria-labelledby="campHeading">
+ <div class="wrap chapter">
+  <div class="eyebrow">06 <i></i> 明境教育 <span>EDUCATION</span><strong>筹备中</strong></div>
+  <div class="campLayout">
+   <div class="campIntro">
+    <h2 id="campHeading">把周末留给好奇心。</h2>
+    <p>我们在筹备周末与假期的全日托管。一天里，有人陪孩子安静自习，也有时间和伙伴搭一座纸桥、逛一次小市集，或到户外读地图。</p>
+    <div id="campChoices" role="group" aria-label="选择活动构想"></div>
+    <div id="campCopy" aria-live="polite" aria-atomic="true">
+     <h3 id="campTitle">从一张自习清单开始</h3>
+     <p id="campDescription">陪孩子安排时间、督促完成作业、养成自习习惯，不开展学科培训。</p>
+    </div>
+    <div class="campLinks"><a class="link" href="mailto:510846302@qq.com?subject=明境教育咨询">邮件联系 ↗</a><a class="link" href="#contact">电话与微信 ↓</a></div>
+   </div>
+   <figure class="campView">
+    <div id="campMedia"><img id="campImage" loading="lazy" src="./journey/art/camp-study.jpg" alt="自习陪伴活动示意"></div>
+    <figcaption><span id="campLabel">01　自习陪伴</span>活动示意，暂未开放报名</figcaption>
+   </figure>
+  </div>
+ </div>
+</section>
 <section id="about" class="wrap chapter">
  <div class="eyebrow">关于明境 <i></i> <span>ABOUT US</span></div>
- <div class="about-title"><h2>先听你说，<br>再一起把细节做对。</h2><p>明境从室内外设计出发，也做技术开发、心理与民俗咨询、视频制作和内容创作。设计家时，我们关心沙发放好后能不能轻松走过。开发小程序时，我们关心顾客能不能顺利完成一次预约。好设计的价值，藏在这些日复一日的小事里。</p></div>
+ <div class="about-title"><h2>先听你说，<br>再一起把细节做对。</h2><p>明境从室内外设计出发，也做技术开发、心理与民俗咨询、视频制作和内容创作。明境教育正在筹备周末与假期托管。设计家时，我们关心沙发放好后能不能轻松走过。开发小程序时，我们关心顾客能不能顺利完成一次预约。好设计的价值，藏在这些日复一日的小事里。</p></div>
  <ol class="process"><li><h4>说说你的想法</h4><p>装修可以从户型图开始，开发可以从一句想解决的问题开始。</p></li><li><h4>一起确认方向</h4><p>沟通预算、使用习惯和时间，明确服务范围与交付清单。</p></li><li><h4>看得见，也试得动</h4><p>在全景里看采光与空间，或在原型中亲手试一遍关键操作。</p></li><li><h4>交付与答疑</h4><p>按约定交付图纸与施工说明，或协助产品上线，跟进使用反馈。</p></li></ol>
 </section>
 </main>

@@ -1,60 +1,26 @@
 (() => {
   'use strict';
-  const once='mingjing:toured:1', quiet=matchMedia('(prefers-reduced-motion: reduce)');
-  let opened=false;
-  try { opened=!!sessionStorage.getItem(once); } catch { /* 隐私模式仍可跳过 */ }
-  function play(replay=false) {
-    if(document.getElementById('tourGate'))return;
-    const gate=document.createElement('dialog'), frame=document.createElement('iframe');
-    if(typeof gate.showModal!=='function'){
-      if(replay)location.assign('./journey/index.html');
-      return;
+  const styleKey='mingjing:view', once='mingjing:toured:1';
+  const simple=document.currentScript.dataset.view==='simple';
+  // 带锚点的链接始终直达指定内容。仅首次进入无锚点的官网时默认展示分镜。
+  try {
+    const last='mingjing:last-style';
+    const fromTour=sessionStorage.getItem(last)==='simple';
+    if(sessionStorage.getItem(last)&&fromTour!==simple)document.documentElement.classList.add('view-enter');
+    sessionStorage.setItem(last,simple?'simple':'business');
+    if(simple)sessionStorage.setItem(once,'1');
+    else if(!location.hash && window===parent){
+      const choice=localStorage.getItem(styleKey);
+      const returning=document.referrer.startsWith(new URL('./',location.href).href);
+      const first=!choice&&!sessionStorage.getItem(once)&&!returning&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if(returning&&fromTour&&document.referrer.startsWith(new URL('./dongmazhai-home/',location.href).href)){
+        location.replace('./journey/#shot=4');
+      }else if((!returning&&choice==='simple')||first)location.replace('./journey/');
     }
-    gate.id='tourGate';
-    gate.setAttribute('aria-label','明境六层游览');
-    gate.innerHTML='<button type="button">跳过动画，直接进入官网</button>';
-    frame.name='mingjing-tour';
-    frame.title='明境 MINGJING · 创始人视角';
-    frame.src='./journey/index.html';
-    gate.prepend(frame);
-    document.body.append(gate);
-    try{gate.showModal()}catch{
-      gate.remove();
-      if(replay)location.assign('./journey/index.html');
-      return;
-    }
-    document.documentElement.classList.add('tour-open');
-    let closed=false;
-    const timeout=setTimeout(close,18000);
-    function close(){
-      if(closed)return;
-      closed=true;
-      clearTimeout(timeout);
-      try {sessionStorage.setItem(once,'1')}catch{}
-      window.removeEventListener('message',onMessage);
-      gate.classList.add('leaving');
-      setTimeout(()=>{
-        gate.close();gate.remove();
-        document.documentElement.classList.remove('tour-open');
-        if(replay)document.getElementById('tourReplay')?.focus({preventScroll:true});
-      },quiet.matches?0:680);
-    }
-    function onMessage(e){
-      if(e.source!==frame.contentWindow || e.origin!==location.origin)return;
-      if(e.data==='mj:home')close();
-      if(e.data==='mj:ready'){
-        clearTimeout(timeout);
-        gate.querySelector('button').hidden=true;
-        frame.focus({preventScroll:true});
-      }
-    }
-    window.addEventListener('message',onMessage);
-    gate.oncancel=e=>{e.preventDefault();close()};
-    gate.querySelector('button').onclick=close;
-    frame.onerror=close;
-  }
-  // 从站内案例、需求表返回时保留“返回官网”的直接路径。
-  const returning=document.referrer.startsWith(new URL('./',location.href).href);
-  if(!opened&&!location.hash&&!quiet.matches&&!returning&&window===parent)play();
-  addEventListener('DOMContentLoaded',()=>document.getElementById('tourReplay').addEventListener('click',()=>play(true)));
+  } catch { /* 浏览器禁用存储时只用普通链接切换 */ }
+  document.addEventListener('click',e=>{
+    const link=e.target.closest('a[data-view]');
+    if(!link||e.defaultPrevented||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;
+    try {localStorage.setItem(styleKey,link.dataset.view)} catch {}
+  });
 })();

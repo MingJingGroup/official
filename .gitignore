@@ -55,3 +55,6 @@
 !/journey/audition/
 /journey/audition/*
 !/journey/audition/index.html
+
+!/journey/camp.js
+!/journey/switch.css

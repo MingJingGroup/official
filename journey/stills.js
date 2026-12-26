@@ -61,7 +61,9 @@ window.makeStills=function(host,point,quiet){
   // 竖屏多人镜头分别指定横向取景位置和至少要保留的原图宽度比例。
   const portrait={
     studio:[.135,0], memory:[.445,.44], beyond:[.657,.49],
-    listen:[.59,.55], scholar:[.80,.52], mentor:[.70,.37]
+    listen:[.59,.55], scholar:[.80,.52], 'camp-study':[.53,.54],
+    'camp-bridge':[.50,.68], 'camp-market':[.435,.45],
+    'camp-visit':[.55,.44], 'camp-sport':[.59,.56]
   };
   function layout(frame){
     if(!frame)return;
@@ -81,7 +83,7 @@ window.makeStills=function(host,point,quiet){
     frame.classList.toggle('cinemascope',w<width-.5);
     Object.assign(style,{width:w+'px',height:h+'px',left:left+'px',top:top+'px'});
     if(frame!==current||!scene.action)return;
-    const anchor={briefing:.697,wear:.629,critique:.38}[scene.key] || .52;
+    const anchor={briefing:.697,wear:.629}[scene.key] || .52;
     point.style.left=(scene.id==='10'?width/2:left+w*.5)+'px';
     point.style.top=Math.max(80,Math.min(height*(narrow ? .5 : .675),top+anchor*h))+'px';
   }
@@ -123,6 +125,11 @@ window.makeStills=function(host,point,quiet){
         {offset:.78,opacity:1,transform:end,clipPath:cut},
         {opacity:0,transform:end,clipPath:cut}],
         {duration:940,easing:'cubic-bezier(.42,0,.22,1)',fill:'forwards'}).finished.then(()=>old.remove());
+    }else if(previous.floor!==scene.floor){
+      // 跨层时沿滚动方向揭幕，快速改向时不等待上一幕播完。
+      const edge=previous.floor<scene.floor?'inset(0% 0% 100%)':'inset(100% 0% 0%)';
+      old.animate([{opacity:1,clipPath:'inset(0% 0% 0%)'},{opacity:.25,clipPath:edge}],
+        {duration:680,easing:'cubic-bezier(.58,.03,.23,1)',fill:'forwards'}).finished.then(()=>old.remove());
     }else{
       old.animate([{opacity:1},{opacity:0}],{duration:filmCut?330:560,
         easing:'ease-in-out',fill:'forwards'}).finished.then(()=>old.remove());
