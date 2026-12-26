@@ -1157,9 +1157,9 @@
     box(shell,0x70513b,2.95,2,-3.16,3.5,4,.12);
     for(let i=0;i<18;i++)box(shell,walnut,1.29+.19*i,1.98,-3.02,.08,4,.14);
     // 窗洞、近树、远景层次各异，沿窗走动时随视点产生视差。
-    const windowPane=card(scene,-4.95,4.886,-18.5,35.62,17.81,K.garden?.image?.width?K.garden:null,false);
+    const windowPane=card(scene,-4.95,1.872,-18.5,30,15,K.garden?.image?.width?K.garden:null,false);
     const garden=group();
-    const bark=K.mat(0x5c4534),leaf=K.mat(0x759747,{side:T.DoubleSide,roughness:.94});
+    const bark=K.mat(0x796a55),leaf=K.mat(0x759747,{side:T.DoubleSide,roughness:.94});
     const lime=K.mat(0xa4b860,{side:T.DoubleSide});
     const tip=new T.PlaneGeometry(1,1,2,4),a=tip.attributes.position;
     for(let i=0;i<a.count;i++){
@@ -1185,13 +1185,69 @@
         }
       }
     }
+    // 透光的树冠分成三层，叶簇沿分叉生长。阴影穿过玻璃，落到座椅和地面上。
+    const canopy=K.mat(0x789049,{side:T.DoubleSide,roughness:.87,emissive:0x181a06});
+    const paleLeaf=K.mat(0xa5a959,{side:T.DoubleSide,emissive:0x393117});
+    const limb=new T.CylinderGeometry(.74,1,1,7);
+    const V=(x,y,z)=>new T.Vector3(x,y,z);
+    const up=V(0,1,0);
+    function branch(start,end,r){
+      const axis=end.clone().sub(start),m=start.clone().lerp(end,.5);
+      const o=mesh(garden,limb,bark,m.x,m.y,m.z);
+      o.scale.set(r,axis.length()+.016,r);
+      o.quaternion.setFromUnitVectors(up,axis.normalize());
+    }
+    for(const [x,z,tilt] of [[-5.51,-5.12,.8],[-2.19,-7.25,-.61],[1.03,-5.92,-.53],[-.37,-9.53,1.41]]){
+      const trunk=V(x,-2.1,z),fork=V(x+.39*tilt,1.47,z+.04);
+      // 不同树的树心偏移，粗枝随梢端下垂。窗内外用同一盏太阳光。
+      fork.x-=.41;fork.y=.43+rnd()*.68;
+      const curve=new T.CatmullRomCurve3([trunk,trunk.clone().lerp(fork,.61).add(V(.086,0,-.29)),fork,
+        fork.clone().add(V(-.237*tilt,.742,.06)),fork.clone().add(V(.32*tilt,1.74,.15))]);
+      const trunkMesh=new T.TubeGeometry(curve,18,1,9);
+      const p=trunkMesh.attributes.position;
+      for(let i=0;i<p.count;i++){
+        const ratio=Math.floor(i/10)/18,c=curve.getPointAt(ratio);
+        const pt=V(p.getX(i),p.getY(i),p.getZ(i)).sub(c);
+        pt.multiplyScalar(.197*(1-.667*ratio)*(1+.052*sin(i*2.6))).add(c);
+        p.setXYZ(i,pt.x,pt.y,pt.z);
+      }
+      trunkMesh.computeVertexNormals();
+      mesh(garden,trunkMesh,bark,0,0,0);
+      for(let j=0;j<8;j++){
+        const t=j*2.45+tilt;
+        const base=curve.getPoint(.5+j*.058);
+        const end=V(x+tilt+2.68*sin(t),1.661+2.83*rnd(),z+1.63*cos(t));
+        const joint=base.clone().lerp(end,.49);
+        joint.x+=.181*sin(t*3);joint.y-=.08;
+        branch(base,joint,.053);
+        branch(joint,end,.031);
+        for(let k=0;k<9;k++){
+          const root=joint.clone().lerp(end,rnd());
+          const peak=V(root.x+2*rnd()-1,root.y+.621*rnd()-.28,root.z+2*rnd()-1);
+          branch(root,peak,.011);
+          for(let l=0;l<18;l++){
+            const ax=rnd()-.5,ay=rnd()-.5,az=rnd()-.5;
+            const foliage=mesh(garden,tip,l%5?canopy:rnd()>.42?leaf:paleLeaf,
+              peak.x+ax*.71,peak.y+ay*.53,peak.z+az*.8);
+            foliage.rotation.set(ay*4,az*4,ax*3.4);
+            foliage.scale.set(.12,.16+.14*rnd(),.18);
+          }
+        }
+      }
+    }
     K.merge(garden);
+    const glass=K.mat(0x9bbaba,{opacity:.075,transparent:true,depthWrite:false,metalness:.28,roughness:.14});
+    mesh(scene,new T.PlaneGeometry(5.9,3.55),glass,-1.92,2.071,-3.05);
+    // 薄纱后一道金色轮廓，避免背光把人物压成剪影。
+    const glint=glow(scene,-2.146,2.095,-3.46,1.37,0xffdda9,.69);
+    const beam=glow(scene,-2.122,2.009,-3.47,6.11,0xffcd7b,.195);
+    const windowLight=light(scene,-1.981,2.435,-2.501,0xffcf97,2.81,6.78);
     for(let i=0;i<6;i++){
       const x=-4.91+i*1.19;
-      box(shell,walnut,x,2.08,-3.04,.071,3.65,.124);
+      box(shell,iron,x,2.08,-3.04,.046,3.65,.124);
       box(shell,brass,x,2.08,-2.97,.012,3.62,.018);
     }
-    for(const y of [.29,2.99,3.86])box(shell,walnut,-1.92,y,-3.02,6.07,.075,.15);
+    for(const y of [.29,2.99,3.86])box(shell,iron,-1.92,y,-3.02,6.07,.057,.15);
     box(shell,wood,-1.92,.315,-2.91,6.19,.09,.42);
     for(const x of [-4.51,.874]){
       const folds=new T.PlaneGeometry(1,3.812,72,12),a=folds.attributes.position;
@@ -1200,6 +1256,17 @@
         a.setXYZ(i,u*(.9-.059*y),y+.016*cos(q),.068*cos(q)+.019*sin(q*2));
       }
       folds.computeVertexNormals();mesh(shell,folds,fabric,x,1.98,-2.786);
+    }
+    // 几层松散的薄纱，透过折面仍可看清户外轮廓。
+    const veil=K.mat(0xfbf0d8,{transparent:true,opacity:.29,side:T.DoubleSide,roughness:.97,depthWrite:false});
+    for(const x of [-3.948,.291]){
+      const surface=new T.PlaneGeometry(.97,3.79,72,11),pos=surface.attributes.position;
+      for(let i=0;i<pos.count;i++){
+        const x=pos.getX(i),y=pos.getY(i);
+        pos.setXYZ(i,x*(1-.093*y),y,.081*sin(43*x+.42*cos(y+x))+.014*cos(x*92));
+      }
+      surface.computeVertexNormals();
+      mesh(shell,surface,veil,x,2,-2.897);
     }
     const celadon=K.mat(0x93b6a7,{roughness:.23});
     function vase(g,x,y,z,s){
@@ -1254,37 +1321,76 @@
     cyl(lounge,carpet,0,.011,0,2.36,2.36,.018,64).scale.z=.69;
     for(const r of [2.1,2.19]) ring(lounge,fabric,0,.023,0,r,.012,PI*.5).scale.y=.69;
     for(const [x,z,h] of [[-3.19,.3,1.81],[2.93,-.69,1.35],[-1.87,-2.46,.82]]) plant(lounge,x,0,z,h);
-    // Seats form a crescent. Visitors gradually sit more upright, without changing seats.
+    // 弧形单椅从缝线连续放样，后背向两侧收低成扶手。
+    const linen=cloth(0xe1cbb2),honey=cloth(0xd2ad88),purl=cloth(0xf4dfc4);
     const visitors=[];
-    function seat(x,z,yaw,shirt,style,counsellor=false) {
-      const seat=group(lounge,x,.014,z);seat.rotation.y=yaw;
-      shadow(scene,x,.028,z,1.17,.99,.4);
-      for (const a of [-1,1]) for(const b of [-1,1]) cyl(seat,wood,a*.277,.13,b*.24,.04,.03,.26,8);
-      const cushion=style%2?velvet:fabric;
-      box(seat,walnut,0,.234,-.018,.817,.056,.743,.026);
-      box(seat,cushion,0,.352,-.018,.82,.181,.77,.078);
-      box(seat,piping,0,.34,.364,.69,.009,.011);
-      for(const side of [-1,1]){
-        box(seat,piping,side*.411,.341,-.016,.007,.01,.611);
-        box(seat,walnut,side*.398,.406,.045,.084,.094,.606,.031);
+    function chair(x,z,yaw,cloth){
+      const g=group(lounge,x,.019,z);
+      g.rotation.y=yaw;
+      const r=.398,extent=2.206;
+      const profile=[[.302,.22],[.332,.20],[.386,.203],[.411,.23],[.44,.66],[.453,.949],[.448,.986],[.424,1],[.369,1],[.344,.979],[.328,.942],[.299,.498],[.299,.241],[.302,.22]];
+      function section(u,v){
+        const a=(u*2-1)*extent;
+        const side=smooth((Math.abs(a)-.27)/1.75);
+        const [radius,b]=profile[v];
+        const rounding=smooth((Math.abs(a)-2.025)/.181);
+        const y=.2+(b-.2)*(1.09-.529*side)-.029*rounding;
+        const rr=radius+rounding*(r-radius)*.61;
+        return V(rr*sin(a),y,-rr*cos(a)+.012);
       }
-      box(seat,cushion,0,.714,-.261,.712,.559,.156,.073).rotation.x=-.16;
-      box(seat,cushion,0,.67,-.35,.84,.69,.16,.07).rotation.x=-.12;
-      for(const a of [-1,1])box(seat,cushion,a*.38,.496,.035,.107,.276,.67,.047);
-      const body=group(scene,x,.47,z); body.rotation.y=yaw;
-      const pivot=group(body);
-      person(pivot,0,-.444,0,{shirt,seated:true,style,pants:0x424454,pose:counsellor?'explain':'hold'});
-      K.merge(pivot);
-      if(counsellor) pivot.rotation.x=.065;
-      else visitors.push(pivot);
+      const surface=new T.PlaneGeometry(1,1,72,profile.length-1);
+      const pos=surface.attributes.position,uv=surface.attributes.uv;
+      for(let i=0;i<pos.count;i++){
+        const u=i%73/72,v=Math.floor(i/73);
+        const p=section(u,v);
+        pos.setXYZ(i,p.x,p.y,p.z);uv.setXY(i,u*3,v/11);
+      }
+      surface.computeVertexNormals();
+      cloth.side=T.DoubleSide;
+      mesh(g,surface,cloth,0,0,0);
+      const profilePts=Array.from({length:profile.length-1},(_,i)=>section(0,i));
+      const face=new T.Shape(profilePts.map(p=>new T.Vector2(p.x,p.y)));
+      const cap=new T.ShapeGeometry(face);
+      const vertices=cap.attributes.position;
+      for(let i=0;i<vertices.count;i++)vertices.setZ(i,.012-vertices.getX(i)*cos(-extent)/sin(-extent));
+      cap.computeVertexNormals();
+      for(const scale of [-1,1])mesh(g,cap,cloth,0,0,0).scale.x=scale;
+      for(const v of [6,9]){
+        const seam=new T.CatmullRomCurve3(Array.from({length:45},(_,i)=>section(i/44,v)));
+        mesh(g,new T.TubeGeometry(seam,60,.0036,5,false),purl,0,0,0);
+      }
+      cyl(g,walnut,0,.112,.015,.362,.308,.184,54);
+      ring(g,brass,0,.068,.015,.331,.008,PI/2);
+      cyl(g,cloth,0,.243,.015,.404,.383,.124,62);
+      const base=mesh(g,new T.LatheGeometry([[.003,.249],[.296,.254],[.333,.278],[.351,.312],[.349,.369],[.314,.414],[.211,.429],[.003,.433]].map(p=>new T.Vector2(...p)),52),cloth,0,0,.013);
+      base.scale.set(1.084,1,1.133);
+      ring(g,purl,0,.354,.014,.351,.004,PI/2).scale.set(1.084,1.133,1);
+      shadow(lounge,x,.027,z,1.83,1.35,.61);
     }
-    seat(-1.48,.13,1.38,0x596e84,1);
-    seat(-.62,-.977,.47,0xa96f46,2);
-    seat(.46,-1.064,-.09,0x668b7a,0);
-    seat(1.405,.005,-1.13,0xf8e8ca,3,true);
+    function seat(x,z,yaw,shirt,pants,style,cloth,height,handLeft,handRight){
+      chair(x,z,yaw,cloth);
+      const g=group(scene,x,.016,z);
+      g.rotation.y=yaw;
+      const who=person(g,0,0,0,{style,shirt,pants,height,seated:true,handLeft,handRight});
+      const head=who.children.filter(node=>node.isBone)[2];
+      const discussion=who.userData.discussion={lean:0,turn:0,tilt:0};
+      visitors.push({who,head,discussion,handLeft,handRight});
+    }
+    // 双膝间距与桌缘分开，座位朝向正在倾听的人。
+    seat(-1.214,.269,2.238,0x414744,0xc6b395,1,honey,1.8,[-.095,.717,.428],[.139,.718,.452]);
+    seat(.028,-.799,-.153,0xfff3da,0xf2dfc4,2,linen,1.725,[-.061,.725,.338],[.053,.711,.333]);
+    seat(1.213,.291,-2.246,0x667c72,0xcbb899,3,honey,1.707,[-.094,.556,.337],[.072,.565,.332]);
     cyl(lounge,wood,0,.49,.27,.536,.536,.054,40);
     ring(lounge,brass,0,.474,.27,.536,.004,PI/2);
-    vase(lounge,-.047,.517,.121,.521);
+    vase(lounge,-.047,.517,.121,.483);
+    const wax=K.mat(0xf8d7a4,{emissive:0x58461c,roughness:.32});
+    for(const [x,z,h] of [[-.225,.267,.105],[-.162,.344,.067]]){
+      cyl(lounge,wax,x,.518+h/2,z,.043,.043,h);
+      cyl(lounge,brass,x,.524,z,.046,.046,.012);
+      sphere(lounge,shade,x,.534+h,z,.006,.019,.006);
+      glow(scene,x,.525+h,z,.263,0xffb259,.384);
+    }
+    light(scene,-.171,.744,.29,0xffab49,.41,1.147);
     for(let i=0;i<28;i++)cyl(lounge,walnut,.195*sin(tau*i/28),.261,.27+.195*cos(tau*i/28),.014,.019,.417,8);
     cyl(lounge,0x743d2c,0,.25,.27,.157,.24,.48,28);
     shadow(scene,0,.034,.27,1.21,1.04,.35);
@@ -1297,6 +1403,15 @@
     }
     box(lounge,0xfff0de,-.04,.535,.42,.245,.032,.17,.01).rotation.y=.19;
     box(lounge,0x5b8c80,-.04,.552,.42,.252,.012,.174).rotation.y=.19;
+    // 前景靠窗边几使近景与谈话区在移动时有不同视差。
+    const side=group(lounge,-1.552,0,2.047);
+    cyl(side,wood,0,.727,0,.485,.481,.079,54);
+    cyl(side,walnut,0,.352,0,.268,.308,.704,38);
+    vase(side,-.091,.767,.122,1.51);
+    for(let j=0;j<2;j++)box(side,j?0x643e2e:0xd0ac79,.245,.786+j*.038,-.141,.228,.036,.292,.007).rotation.y=j*.238;
+    cyl(side,wax,.248,.816,.168,.051,.051,.096);
+    sphere(side,shade,.248,.878,.168,.008,.024,.008);
+    glow(scene,-1.304,.867,2.215,.345,0xffac6c,.398);
     K.merge(shell);K.merge(lounge);
     const pollen=dust(scene,0xffe8b3,210,6.9,3.5,3.6,.011);
 
@@ -1314,7 +1429,10 @@
       plant(lecture,s*2.68,.58,-1.22,1.49);
     }
     const hero=group(scene,7.53,.18,-.67);
-    person(hero,0,0,0,{yaw:.31,shirt:0x869998,pants:0x31303d,style:0,pose:'explain'});
+    const gesture=[.41,1.32,.24];
+    const speaker=person(hero,0,0,0,{yaw:.31,shirt:0x414d51,pants:0x31303d,style:0,
+      pose:'explain',handLeft:[-.194,1.056,.302],handRight:gesture});
+    const lecturePose=speaker.userData.discussion={lean:.03,turn:0,tilt:0};
     box(hero,walnut,0,.469,.35,.64,.933,.41,.052);
     box(hero,wood,0,.957,.32,.795,.078,.54,.028);
     box(hero,0xf6d8ac,0,1.01,.295,.42,.019,.27,.006);
@@ -1393,11 +1511,11 @@
     const aura=glow(scene,8.97,1.96,-1.86,4.4,0xd57824,.34);
     const gray=new T.Color(0xabbada),warm=new T.Color(0xffeed7);
     const key=K.sun;
-    key.position.set(-4,10,3);
+    key.position.set(-5.71,4.57,-8.6);
     key.castShadow=true;
     const mapSize=Math.min(K.renderer.capabilities.maxTextureSize,2048);
     key.shadow.mapSize.set(mapSize,mapSize);
-    Object.assign(key.shadow.camera,{left:-7,right:14,top:7,bottom:-14,near:.1,far:34});
+    Object.assign(key.shadow.camera,{left:-5.1,right:5.1,top:5.1,bottom:-5.1,near:.1,far:34});
     key.shadow.camera.updateProjectionMatrix();
     key.shadow.bias=-.0002;key.shadow.normalBias=.015;
     K.renderer.shadowMap.enabled=true;
@@ -1409,34 +1527,79 @@
         o.castShadow=o.material!==floor&&o!==ceiling;
       }
     });
-    light(scene,.04,1.92,1.708,0xffdfbd,.426,3.988);
-    let lastPose=-1;
+    light(scene,.18,1.96,.767,0xffe3c8,1.03,4.18);
+    let lastPose=-1,lastShadow=-1;
     const update=(p,t,a)=>{
       const u=smooth(p),v=smooth(p-1),w=smooth(p-2);
-      if(lastPose!==u&&(u===0||u===1||lastPose<0)){
-        K.renderer.shadowMap.needsUpdate=true;lastPose=u;
+      const lesson=v>.48;
+      if((Math.abs(t-lastShadow)>.113||lastPose!==p)){
+        lastShadow=t;
+        if(lesson){
+          key.position.set(3.7,8.1,4.51);
+          key.target.position.set(8.6,0,0);
+        }else{
+          key.position.set(-5.71,4.57,-8.6);
+          key.target.position.set(0,0,0);
+        }
+        key.target.updateMatrixWorld();
+        K.renderer.shadowMap.needsUpdate=true;lastPose=p;
       }
       const pad=Math.max(0,1/a-1);
       K.hemi.color.copy(gray).lerp(warm,u);
       K.hemi.groundColor.set(0x9a7965);
-      K.hemi.intensity=.553+.074*u; K.sun.intensity=.336+.135*u;
-      lamp.intensity=.239+u*.616;
+      K.hemi.intensity=.614+.131*u;
+      K.sun.color.set(lesson?0xffebd3:0xffda9b);
+      K.sun.intensity=lesson?.51:.73+.64*u;
+      windowLight.intensity=1.37+u*1.11;
+      glint.material.opacity=.233+.198*u;
+      beam.material.opacity=.059+.097*u;
+      lamp.intensity=.201+u*.438;
       if(!windowPane.material.map&&K.garden?.image?.width){
         windowPane.material.map=K.garden;
         windowPane.material.needsUpdate=true;
       }
-      windowPane.material.color.copy(gray).lerp(warm,u);
+      windowPane.material.color.copy(gray).lerp(warm,u).multiplyScalar(.891+u*.144);
       shade.color.copy(gray).lerp(warm,u);
-      sun.material.opacity=.016+u*.142;
+      sun.material.opacity=.027+u*.091;
       pollen.material.opacity=u*.58;pollen.position.x=sin(.56*t)*.28;
-      visitors.forEach((pivot,i)=>pivot.rotation.x=.21-.21*u+.018*sin(t*1.41+i*2));
+      // 访客说话、咨询师接话、另一位访客点头。动作依次发生，目光保持在会谈范围内。
+      const beat=.5+.5*sin(.92*t),talk=smooth((beat-.31)*2),listen=1-talk;
+      visitors.forEach(({head,discussion,handLeft,handRight},i)=>{
+        const pulse=.5+.5*sin(t*2.62+i*2);
+        discussion.lean=[.181,.115,.231][i]+[.051*listen,.079*talk,-.041*listen][i]-.029*u;
+        discussion.turn=[.15,-.071-.137*talk,-.124][i];
+        discussion.tilt=.027*sin(t*.91+2*i);
+        if(head)head.rotation.set(
+          [.157-.111*u,.108-.039*u+.073*listen*pulse,.232-.163*u+.066*pulse][i],
+          [.201+.119*talk,-.194-.315*talk,.325-.152*listen][i]+.028*sin(t*1.6+i),
+          [-.037,.079,-.046][i]+.025*sin(.831*t+i));
+        if(i===0){
+          handLeft[0]=-.064-.086*pulse*talk;
+          handLeft[1]=.693+.258*talk+.031*pulse;
+          handLeft[2]=.421+.08*talk;
+          handRight[1]=.688+.14*talk*pulse;
+        }else if(i===1){
+          handRight[0]=.032+.168*listen;
+          handRight[1]=.706+.179*listen+.02*pulse;
+          handRight[2]=.359+.056*listen;
+        }else handLeft[1]=.556+.009*pulse;
+      });
+      lecturePose.turn=.264*sin(t*.793)+.1;
+      lecturePose.lean=.034+.042*cos(1.11*t);
+      gesture[0]=.307+.285*beat;
+      gesture[1]=1.152+.207*beat+.063*sin(t*2.62);
+      gesture[2]=.313+.057*cos(.92*t);
+      speaker.rotation.y=.291+.551*beat;
       dial.rotation.z=t*.14;dial.scale.setScalar(1-.17*w);
       gold.color.set(0xffcb76).multiplyScalar((1-w)*(.92+.08*sin(t*3)));
       dial.visible=w<.997;
       yin.material.opacity=w;yin.rotation.z=-t*.67;yin.scale.setScalar(.38+.62*w);
       aura.material.opacity=.25+.08*sin(1.26*t);
-      K.view([mix(-.71+.88*u,8.62,v),mix(1.579+.195*u,1.71,v),mix(4.19+pad*4.06,4.24+pad*3.14,v)],
-        [(8.6+.164*clamp(pad))*v,mix(.993,1.61,v),mix(-.1,-1.4,v)],mix(49,45+3*clamp(pad),v));
+      const narrow=clamp((1.48-a)/.97);
+      const lens=37.2+6.8*narrow;
+      const reach=Math.max(4.436-.934*u,(2.17-.126*u)/(a*Math.tan(lens*PI/360)));
+      K.view([mix(-.899+1.195*u,8.62,v),mix(1.303-.04*u+.211*narrow,1.71,v),mix(reach,4.24+pad*3.14,v)],
+        [mix(-.09,8.6+.164*clamp(pad),v),mix(.87+.034*u,1.61,v),mix(-.135,-1.4,v)],mix(lens,45+3*clamp(pad),v));
     };
     update.dispose=()=>{key.shadow.dispose();K.renderer.shadowMap.autoUpdate=true};
     return update;

@@ -53,6 +53,7 @@
 /journey/art/*
 !/journey/art/*.jpg
 !/journey/actors.js
+!/journey/hair.js
 !/journey/stills.js
 !/journey/cast/
 /journey/cast/*

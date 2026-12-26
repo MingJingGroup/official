@@ -2,6 +2,8 @@
 
 这里的人物是按通用成年人体数据生成的虚构角色。原始网格、形变、权重、服装和材质取自 MakeHuman 项目。官网运行时从本站读取模型和 WebP 贴图。
 
+两位助手的近景另取站内[设计分镜](../art/briefing.jpg)中 256 × 256 像素的肤色样本，按绑定姿态的五官位置贴入皮肤材质。眼球独立着色，眼周、耳侧和发际逐渐淡出这块采样。分镜不可用时保留基础皮肤贴图。眉形、虹膜、眼部反光、近景衣纹和纽扣由程序绘制。`hair.js` 按模型头部截面生成发束和耳饰，随头部骨骼运动。
+
 ## 许可与作者
 
 - [MakeHuman 官方仓库许可说明 C 节](https://github.com/makehumancommunity/makehuman/blob/master/LICENSE.md#c-the-license-for-the-bundled-assets)列明随项目提供的基础网格、形变、纹理、服装等数据采用 [CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/)。[原始数据许可全文](https://github.com/makehumancommunity/makehuman/blob/master/LICENSE.ASSETS.md)。

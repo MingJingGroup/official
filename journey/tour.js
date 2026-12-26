@@ -157,9 +157,10 @@
   const projected=T&&new T.Vector3();
   function anchor(){
     if(point.hidden||current===10||!focusObject)return;
-    focusObject.getWorldPosition(projected).project(stage.camera);
+    // 按钮跟随机位和人物站位，避免呼吸造成点击时目标抖动。点实物仍使用移动中的网格。
+    (stage.hotspot||focusObject).getWorldPosition(projected).project(stage.camera);
     point.style.left=Math.max(20,Math.min(79,(projected.x+1)*50))+'%';
-    point.style.top=Math.max(28,Math.min(56,(1-projected.y)*50))+'%';
+    point.style.top=Math.max(28,Math.min((current===4||current===8)&&stage.camera.aspect>1?68:56,(1-projected.y)*50))+'%';
   }
   // 水平拖动在实时场景内自由环顾。触屏保留竖直滑动切镜，双击回正。
   const canvas=$('space');
@@ -239,7 +240,6 @@
   }
   function draw(){
     focusObject=update(local,quiet.matches?4.2:elapsed,stage.camera.aspect);
-    stage.updateActors?.(quiet.matches?4.2:elapsed);
     const cam=stage.camera;
     if(walking.x||walking.z){
       const forward=cam.getWorldDirection(projected);
@@ -251,6 +251,7 @@
     if(yaw||pitch){
       stage.camera.rotateY(yaw);stage.camera.rotateX(pitch);
     }
+    stage.updateActors?.(quiet.matches?4.2:elapsed);
     optics.render(stage);
     anchor();
     dirty=false;

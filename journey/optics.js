@@ -71,14 +71,14 @@ window.createOptics = (renderer,invalidate) => {
   const half=new T.WebGLRenderTarget(1,1,{depthBuffer:false,stencilBuffer:false});
   const glow=half.clone();
   const uniforms={source:{value:null},depth:{value:null},field:{value:half.texture},halo:{value:glow.texture},
-    stride:{value:new T.Vector2()},clip:{value:new T.Vector2()},focus:{value:1},bloom:{value:.13},grade:{value:new T.Vector3()}};
+    lens:{value:new T.Vector2()},stride:{value:new T.Vector2()},clip:{value:new T.Vector2()},focus:{value:1},bloom:{value:.13},grade:{value:new T.Vector3()}};
   const vertexShader='varying vec2 uv0;void main(){uv0=uv;gl_Position=vec4(position.xy,0.,1.);}';
   const pass=code=>new T.ShaderMaterial({
     uniforms,depthTest:false,depthWrite:false,vertexShader,
     fragmentShader:`
       varying vec2 uv0;
       uniform sampler2D source,depth,field,halo;
-      uniform vec2 stride,clip;
+      uniform vec2 stride,clip,lens;
       uniform float bloom,focus;
       uniform vec3 grade;
       float eye(vec2 uv){
@@ -109,6 +109,8 @@ window.createOptics = (renderer,invalidate) => {
           +horizon(z,s*vec2(.56,-.15),span*.58)+horizon(z,s*vec2(.27,.66),span*.71)
           +horizon(z,s*vec2(-.58,.72),span*.92)+horizon(z,s*vec2(.98,.36),span*1.04);
       }
+      // 近距离皮肤和细小五官用材质自带的遮蔽。减弱跨过耳、发、下颌的屏幕空间采样。
+      ao*=mix(.12,1.,smoothstep(1.2,4.3,z));
       gl_FragColor=vec4(c*smoothstep(.57,1.08,luma(c)),ao/6.);
     }`);
   // 低分辨率的镜头光晕只采集高光，主画面与文字不参与模糊。
@@ -124,6 +126,24 @@ window.createOptics = (renderer,invalidate) => {
       gl_FragColor=vec4(light/13.8,1.);
     }`);
   const finish=pass(`
+    // 只在人物特写使用后焦散景。排除较近的采样，保持发梢和手里实物的边缘。
+    vec3 portrait(vec3 c){
+      if(lens.y<.01)return c;
+      float coc=clamp(1.-lens.x/eye(uv0),0.,1.)*lens.y;
+      if(coc<.06)return c;
+      vec2 radius=stride*min(14.,.006/stride.y)*coc;
+      vec2 dir=vec2(.866,.5);
+      vec3 total=c;
+      float weight=1.;
+      for(int i=0;i<16;i++){
+        vec2 uv=uv0+dir*radius*sqrt((float(i)+.5)/16.);
+        float w=smoothstep(lens.x,lens.x+.36,eye(uv));
+        total+=texture2D(source,uv).rgb*w;
+        weight+=w;
+        dir=mat2(-.73737,.67549,-.67549,-.73737)*dir;
+      }
+      return mix(c,total/weight,smoothstep(.06,.45,coc));
+    }
     void main(){
       vec2 x=vec2(stride.x,0.),y=vec2(0.,stride.y);
       vec3 c=texture2D(source,uv0).rgb;
@@ -135,6 +155,7 @@ window.createOptics = (renderer,invalidate) => {
       if(stride.x>0.00049)shade=.5*local.a+.125*(texture2D(field,uv0+2.*x).a+texture2D(field,uv0-2.*x).a+
         texture2D(field,uv0+2.*y).a+texture2D(field,uv0-2.*y).a);
       c*=1.-.54*shade*(1.-smoothstep(.36,.86,luma(c)));
+      c=portrait(c);
       vec2 r=stride*7.;
       vec3 spread;
       if(stride.x<0.00049)spread=texture2D(halo,uv0).rgb*4.;
@@ -159,6 +180,7 @@ window.createOptics = (renderer,invalidate) => {
     }`);
   const quad=new T.Mesh(new T.PlaneGeometry(2,2),finish);
   quad.frustumCulled=false;scene.add(quad);
+  const subject=new T.Vector3();
   let bypass=false;
   function render(stage){
     stage.mirror?.refresh();
@@ -187,6 +209,10 @@ window.createOptics = (renderer,invalidate) => {
       uniforms.source.value=target.texture;uniforms.depth.value=target.depthTexture;
       uniforms.stride.value.set(1/size.x,1/size.y);
     }
+    if(stage.subject&&stage.portrait){
+      stage.subject.getWorldPosition(subject);
+      uniforms.lens.value.set(stage.camera.position.distanceTo(subject)+.36,stage.portrait);
+    }else uniforms.lens.value.set(0,0);
     uniforms.clip.value.set(stage.camera.near,stage.camera.far);
     uniforms.focus.value=.5*size.y*stage.camera.projectionMatrix.elements[5];
     if(stage.lightRig==='studio')uniforms.grade.value.set(1.16,.49,1.);
