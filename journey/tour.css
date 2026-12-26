@@ -134,36 +134,7 @@ article{background:#faf8f1;color:#193331;width:min(1030px,100%);display:grid;gri
 }
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
-/* 写实分镜保留原比例，镜头移动时让出实时画面。 */
-#stills{position:fixed;opacity:0;pointer-events:none;transition:opacity .32s ease-out}
-#stills.show{opacity:1;transition-duration:.48s}
-#stills img{display:block;width:100%;height:100%}
-#stills .tablet,#stills .headset{position:absolute;cursor:pointer}
-#stills.show .tablet,#stills.show .headset{pointer-events:auto}
-#stills .tablet{left:35.47%;top:57%;width:29.1%;height:28.95%;border-radius:1.4%/2.1%;transform:rotate(-.57deg);background-size:cover;background-position:center;box-shadow:inset 0 0 7px #000a}
-#stills .headset{left:41.8%;top:49.5%;width:17.5%;height:25%}
-#stills:after{content:"";position:absolute;inset:0;pointer-events:none;background:#142a36;opacity:0;transition:opacity 1.2s}
-[data-shot="12"] #stills:after{opacity:.4}
-#modes{position:absolute;top:calc(var(--top) + 62px);left:var(--side);display:flex;background:#0e2125a6;padding:3px;border:1px solid #fff6;border-radius:30px;pointer-events:auto}
-#modes button{font-size:13px;letter-spacing:.05em;padding:8px 15px;border-radius:30px;min-height:36px}
-#modes [aria-pressed=true]{background:var(--cream);color:#192c2b}
-#modes button:hover:not([aria-pressed=true]){background:#fff2}
 #space{cursor:grab}
 #space:active{cursor:grabbing}
-.illustrated #space{cursor:default}
-@media(max-width:900px){
- #modes{top:calc(var(--top) + 50px)}
- #modes button{font-size:12px;padding:6px 12px;min-height:32px}
- .vr #modes{top:calc(var(--top) + 110px)}
-}
-@media(max-width:650px){
- .illustrated[data-shot="4"] .scene-copy,.illustrated[data-shot="8"] .scene-copy{bottom:calc(10vh + env(safe-area-inset-bottom))}
- .illustrated[data-shot="4"] h1,.illustrated[data-shot="8"] h1{font-size:25px;margin:3px 0}
- .illustrated[data-shot="4"] #summary,.illustrated[data-shot="8"] #summary{display:none}
-}
-@media(max-height:600px){
- #modes,.vr #modes{top:calc(var(--top) + 45px)}
- #modes button{font-size:11px;padding:3px 9px;min-height:27px}
- .illustrated #point{margin-top:-36px}
-}
-@media(prefers-reduced-motion:reduce){#stills,#stills.show,#stills:after{transition:none}}
+#explore{font-size:12px;letter-spacing:.08em;opacity:.8;pointer-events:none}
+@media(max-width:1060px),(pointer:coarse){#explore{display:none}}

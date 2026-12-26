@@ -60,20 +60,38 @@
   let stage,update,renderer,optics,picture,focusObject;
   let current=0,local=0,motion=null,elapsed=0,lastFrame=0,frame,dirty=true,cutting=false,destroyed=false;
   let game=null,finishTimer,garden,films,drag,yaw=0,pitch=0;
-  const stills=window.makeStills(world,point,img('B00'));
+  const held=new Set(),walking={x:0,z:0,step:0};
+  function center(){
+    held.clear();
+    yaw=pitch=walking.x=walking.z=walking.step=0;
+    drag=null;dirty=true;
+  }
+  const canWalk=()=>current<16||(current>=19&&current<last);
+  function move(dt){
+    if(!held.size||!canWalk()||motion||cutting)return;
+    const forward=+held.has('KeyW')-held.has('KeyS'),right=+held.has('KeyD')-held.has('KeyA');
+    if(!forward&&!right)return;
+    // 近景缩短步幅，避免穿过展品。
+    const radius=[4,8,19,24,25].includes(current)?.39:[0,9,12,13,22,26].includes(current)?.8:1.65;
+    const step=Math.min(.044,dt)*Math.min(1.75,radius*1.36)/Math.hypot(right,forward);
+    const x=walking.x+(right*Math.cos(yaw)-forward*Math.sin(yaw))*step;
+    const z=walking.z+(forward*Math.cos(yaw)+right*Math.sin(yaw))*step;
+    const k=Math.min(1,radius/Math.max(.00001,Math.hypot(x,z)));
+    walking.step+=Math.hypot(x*k-walking.x,z*k-walking.z);
+    walking.x=x*k;walking.z=z*k;
+    dirty=true;
+  }
   // 只在接近影视层时才取电影背景板，整次参观共享纹理。
   function loadFilms(){
     if(!films)films=['bridge','space','rome'].map(name=>
       new T.TextureLoader().load('./art/film-'+name+'.jpg',()=>{dirty=true}));
   }
-  $('liveMode').addEventListener('click',()=>{dirty=true});
-  $('photoMode').addEventListener('click',()=>{yaw=pitch=0;dirty=true});
   function text(i){
     const [floor,,pos,title,desc,action]=scenes[i];
     const count=(first[floor+1]||scenes.length)-first[floor],n=i-first[floor]+1;
     world.dataset.shot=i;
-    yaw=pitch=0;drag=null;
-    stills.enter(i,!!motion);
+    center();
+    $('explore').hidden=!canWalk();
     world.classList.toggle('opening',!i);world.classList.toggle('vr',vr(i));
     $('chapter').textContent=floor?'一二三四五六'[floor-1]+'层　/　'+floors[floor]:'创始人视角　/　序章';
     $('headline').textContent=title;$('summary').textContent=desc;
@@ -87,6 +105,7 @@
     if(!quiet.matches)copy.animate([{opacity:0,transform:'translateY(12px)'},{opacity:1,transform:'none'}],{duration:550,easing:'ease-out'});
   }
   function preview(){
+    held.clear();
     const study=scenes[current][1]==='education';
     const tabs=study?['草图','模型','效果图']:['大桌围坐','阅读起居','夜景'];
     const labels=['留意门窗和过道，在纸上标出从入户到客厅的路线。','用比例模型检查桌椅间距和转身空间。','把自然光、局部照明与家具放在一起，比较最终的视觉感受。'];
@@ -130,14 +149,14 @@
     if(current===8)go(9);
     else if(current===10){
       $('hud').hidden=true;$('game').hidden=false;
-      game=window.startRange();
+      held.clear();game=window.startRange();
       $('range').querySelector('canvas')?.focus({preventScroll:true});
     }else preview();
   };
   // 点击模型本身也能打开资料。热区跟随镜头，以世界坐标投影定位。
   const projected=T&&new T.Vector3();
   function anchor(){
-    if(point.hidden||current===10||!focusObject||stills.visible)return;
+    if(point.hidden||current===10||!focusObject)return;
     focusObject.getWorldPosition(projected).project(stage.camera);
     point.style.left=Math.max(20,Math.min(79,(projected.x+1)*50))+'%';
     point.style.top=Math.max(28,Math.min(56,(1-projected.y)*50))+'%';
@@ -145,13 +164,13 @@
   // 水平拖动在实时场景内自由环顾。触屏保留竖直滑动切镜，双击回正。
   const canvas=$('space');
   canvas.onpointerdown=e=>{
-    if(motion||cutting||game||stills.visible||!e.isPrimary||e.button!==0)return;
+    if(motion||cutting||game||!e.isPrimary||e.button!==0)return;
     dragged=false;
     drag={id:e.pointerId,x:e.clientX,y:e.clientY,yaw,pitch};
     canvas.setPointerCapture(e.pointerId);
   };
   canvas.onpointermove=e=>{
-    if(!drag||e.pointerId!==drag.id||motion||cutting||stills.visible)return;
+    if(!drag||e.pointerId!==drag.id||motion||cutting)return;
     const x=e.clientX-drag.x,y=e.clientY-drag.y;
     if(!dragged&&(Math.hypot(x,y)<7||(e.pointerType==='touch'&&Math.abs(y)>Math.abs(x))))return;
     dragged=true;touch=null;
@@ -161,9 +180,8 @@
     dirty=true;
   };
   canvas.onlostpointercapture=()=>{drag=null};
-  canvas.ondblclick=()=>{yaw=pitch=0;dirty=true};
+  canvas.ondblclick=center;
   canvas.onclick=e=>{
-    if(stills.visible)return;
     if(point.hidden||!focusObject||game||!modal.hidden||dragged)return;
     const ray=new T.Raycaster();
     ray.setFromCamera({x:2*e.clientX/innerWidth-1,y:1-2*e.clientY/innerHeight},stage.camera);
@@ -181,7 +199,7 @@
     clearTimeout(finishTimer);cancelAnimationFrame(frame);
     // 即使设备丢失上下文或资源已释放，跳过按钮仍要能返回官网。
     try{
-      stop();stills.dispose();release();optics?.dispose();picture?.dispose();
+      stop();release();optics?.dispose();picture?.dispose();
       garden?.dispose();films?.forEach(t=>t.dispose());renderer?.dispose();
     }
     catch(error){console.warn('清理游览资源时遇到问题',error)}
@@ -201,7 +219,6 @@
     const ratio=Math.min(Math.max(1,devicePixelRatio),2.5,Math.sqrt(8847360/(w*h)),renderer.capabilities.maxTextureSize/Math.max(w,h));
     renderer.setPixelRatio(ratio);renderer.setSize(w,h,false);
     if(stage)stage.camera.aspect=w/h;
-    stills.layout();
     dirty=true;
   }
   function set(i){
@@ -212,6 +229,7 @@
     stage.films=films;
     stage.camera.aspect=innerWidth/innerHeight;
     update=window.MJScenes[scenes[i][1]](stage);
+    optics.prepare(stage,scenes[i][1]);
     local=scenes[i][2];elapsed=0;lastFrame=0;dirty=true;
     stage.scene.traverse(o=>{
       if(!o.material || !o.material.map || o.material.map.isRenderTargetTexture)return;
@@ -220,6 +238,14 @@
   }
   function draw(){
     focusObject=update(local,quiet.matches?4.2:elapsed,stage.camera.aspect);
+    const cam=stage.camera;
+    if(walking.x||walking.z){
+      const forward=cam.getWorldDirection(projected);
+      forward.y=0;forward.normalize();
+      cam.position.x+=-forward.z*walking.x+forward.x*walking.z;
+      cam.position.z+=forward.x*walking.x+forward.z*walking.z;
+      if(!quiet.matches)cam.position.y+=.012*Math.sin(10*walking.step);
+    }
     if(yaw||pitch){
       stage.camera.rotateY(yaw);stage.camera.rotateX(pitch);
     }
@@ -279,14 +305,14 @@
     const dt=lastFrame?Math.min(.18,(now-lastFrame)/1000):0;
     lastFrame=now;
     if(!modal.hidden||document.hidden||!stage||(game&&!dirty))return;
-    const moving=!quiet.matches&&['tech','childhood','arcade','future','care','creative','cinema'].includes(scenes[current][1]);
-    if(!dirty&&!motion&&(!moving||stills.visible))return;
+    move(dt);
+    if(!dirty&&!motion&&(quiet.matches||game))return;
     elapsed+=dt;
     if(motion){
       const f=Math.max(0,Math.min(1,(now-motion.start)/motion.duration));
       local=motion.from+(motion.to-motion.from)*f;
       if(f===1){
-        motion=null;point.hidden=!scenes[current][5];stills.settle();
+        motion=null;point.hidden=!scenes[current][5];
         if(current===last)ended();
       }
     }
@@ -327,6 +353,9 @@
       e.preventDefault();return;
     }
     if(game||!modal.hidden||e.repeat||e.altKey||e.ctrlKey||e.metaKey)return;
+    if(canWalk()&&/^Key[WASD]$/.test(e.code)){
+      held.add(e.code);e.preventDefault();return;
+    }
     if(['ArrowUp','ArrowLeft','PageUp'].includes(e.key))go(current-1);
     else if(['ArrowDown','ArrowRight','PageDown'].includes(e.key)||e.code==='Space'&&e.target===document.body)go(current+1);
     else return;
@@ -334,27 +363,36 @@
   });
   $('prev').onclick=()=>go(current-1);
   $('next').onclick=$('forward').onclick=()=>go(current+1);
+  addEventListener('keyup',e=>held.delete(e.code));
+  addEventListener('blur',()=>held.clear());
   addEventListener('resize',resize);
   addEventListener('pageshow',()=>{dirty=true});
   document.addEventListener('visibilitychange',()=>{dirty=true;lastFrame=0});
   $('space').addEventListener('webglcontextlost',()=>leave());
   async function init(){
-    renderer=new T.WebGLRenderer({canvas:$('space'),antialias:true,powerPreference:'high-performance',stencil:false});
+    renderer=new T.WebGLRenderer({canvas:$('space'),antialias:devicePixelRatio<1.8,powerPreference:'high-performance',stencil:false});
     renderer.shadowMap.type=T.PCFSoftShadowMap;
     optics=window.createOptics(renderer);
     picture=new T.TextureLoader().load(img('B00'),()=>{dirty=true});
     const gardenLoaded=new Promise(resolve=>{
       garden=new T.TextureLoader().load('../dongmazhai-home/img/garden.jpg',resolve,undefined,()=>resolve());
     });
-    // 弱网时保留原有几何人物与程序天空，跳过按钮不等待任何图片。
+    // 只让可交互的骨骼人物进入游览。关键资源不可用时仍能进入官网。
     let timer;
-    await Promise.race([
-      Promise.all([gardenLoaded,window.MJActors?.prepare(),stills.preload()]),
-      new Promise(resolve=>{timer=setTimeout(resolve,4200)})
+    const ready=await Promise.race([
+      Promise.all([window.MJActors?.prepare(),Promise.race([gardenLoaded,new Promise(r=>setTimeout(r,1800))])]).then(([ok])=>ok),
+      new Promise(resolve=>{timer=setTimeout(()=>resolve(false),11500)})
     ]);
     clearTimeout(timer);
     if(destroyed)return;
-    resize();set(0);text(0);draw();
+    if(!ready){
+      $('loading').querySelector('p').textContent='人物资源未能载入，即将进入官网。';
+      setTimeout(leave,1200);
+      return;
+    }
+    const direct=Number(new URLSearchParams(location.hash.slice(1)).get('shot'));
+    if(!embedded&&Number.isInteger(direct)&&direct>0&&direct<last)current=direct;
+    resize();set(current);text(current);draw();
     $('hud').hidden=false;$('loading').hidden=true;
     if(embedded)parent.postMessage('mj:ready',location.origin==='null'?'*':location.origin);
     frame=requestAnimationFrame(tick);

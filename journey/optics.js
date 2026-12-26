@@ -1,82 +1,191 @@
-// 全分辨率后处理。使用深度差给交界处加阴影，颜色只做局部细节与色阶调整。
+// 探针只在材质环境变化时生成。镜头转动时由每个表面的法线和粗糙度决定反光。
 window.createOptics = renderer => {
-  const T = THREE, gl = renderer.getContext();
-  const direct = {render:stage=>renderer.render(stage.scene,stage.camera),dispose(){}};
-  if(!renderer.capabilities.isWebGL2 || gl.getParameter(gl.MAX_SAMPLES)<2) return direct;
-  const target = new T.WebGLMultisampleRenderTarget(1,1,{
-    minFilter:T.NearestFilter,magFilter:T.NearestFilter,stencilBuffer:false,
-    depthTexture:new T.DepthTexture(1,1,T.UnsignedIntType)
-  });
-  target.samples = Math.min(4,renderer.capabilities.maxSamples || 4);
-  const size=new T.Vector2(), scene=new T.Scene(), ortho=new T.OrthographicCamera(-1,1,1,-1,0,1);
-  const uniforms={
-    image:{value:target.texture},depth:{value:target.depthTexture},
-    pixel:{value:new T.Vector2()},clip:{value:new T.Vector2()},amount:{value:1}
-  };
-  const material=new T.ShaderMaterial({
-    uniforms,depthTest:false,depthWrite:false,
-    vertexShader:`
-      varying vec2 coord;
-      void main(){coord=uv;gl_Position=vec4(position.xy,0.,1.);}`,
+  'use strict';
+  const T=THREE,gl=renderer.getContext(),probes=new Map();
+  let generator;
+  function probe(kind){
+    if(probes.has(kind))return probes.get(kind);
+    const model=new T.Scene(),night=kind==='studio',day=kind==='outside';
+    model.background=new T.Color(night?0x101623:day?0x748aa2:0x403936);
+    const block=(x,y,z,w,h,d,tone,energy)=>{
+      const o=new T.Mesh(new T.BoxGeometry(w,h,d),new T.MeshBasicMaterial({
+        color:new T.Color(tone).multiplyScalar(energy)
+      }));
+      o.position.set(x,y,z);model.add(o);
+    };
+    block(0,-3,0,30,.1,30,night?0x423e3b:0x715b42,night?.21:.47);
+    if(day){
+      block(-1,7,0,22,.1,30,0xc5e0ff,1.46);
+      block(-2,3,-9,1.6,1.4,.1,0xffd591,10);
+      for(let i=-6;i<=6;i++)block(i*1.45,-.95,-8,1.24,2+1.7*Math.cos(i*3),.1,0x1b232e,.85);
+    }else{
+      // 玻璃幕墙、窄边窗框、顶灯与暖色地板的反射，暗室给一组冷白柔光箱。
+      for(let i=-3;i<=3;i++)
+        block(5,1,i*1.5,.1,4.2,1.37,0xcbe6ff,night?.42:2.65);
+      for(let i=-3;i<=3;i++)
+        block(i*1.6,4,0,.122,.1,9,night?0xc2e2ff:0xffe8ce,5.2);
+      block(-6,2,-3,.16,4,1.5,0xffcb90,2.55);
+      block(1,2,6,3.6,2,.1,0xfff1da,night?.31:.94);
+    }
+    generator ||= new T.PMREMGenerator(renderer);
+    const env=generator.fromScene(model,0,.05,30);
+    model.children.forEach(o=>{o.geometry.dispose();o.material.dispose()});
+    probes.set(kind,env);return env;
+  }
+  function prepare(stage,name){
+    if(!renderer.capabilities.isWebGL2||stage.scene.environment)return;
+    const kind=['cinema','tech','arcade'].includes(name)?'studio':
+      ['arrival','childhood','future'].includes(name)?'outside':'daylight';
+    const env=probe(kind);
+    stage.probe=env.texture;
+    const tuned=new Set();
+    stage.scene.traverse(o=>{
+      if(!o.isMesh)return;
+      for(const m of [].concat(o.material)){
+        if(!m?.isMeshStandardMaterial||m.envMap||tuned.has(m))continue;
+        tuned.add(m);
+        // 木饰面、墙布等哑光表面只使用场景照明，节省高分屏的逐像素探针采样。
+        const metal=m.metalness||0;
+        if(metal<.075&&m.roughness>.53)return;
+        m.envMap=stage.probe;
+        // 原站 r128 采用线性色值，保留原来照明对漫反射的贡献。
+        m.envMapIntensity*=Math.min(1.1,(kind==='studio'?.13:.066)+metal*metal*.95);
+        m.needsUpdate=true;
+      }
+    });
+  }
+  function clearProbes(){
+    for(const env of probes.values())env.dispose();
+    generator?.dispose();probes.clear();
+  }
+  const direct=stage=>renderer.render(stage.scene,stage.camera);
+  if(!renderer.capabilities.isWebGL2)return {render:direct,prepare,dispose:clearProbes};
+  const size=new T.Vector2(),scene=new T.Scene(),camera=new T.OrthographicCamera(-1,1,1,-1,0,1);
+  const mobile=matchMedia('(pointer:coarse)').matches;
+  let target;
+  const half=new T.WebGLRenderTarget(1,1,{depthBuffer:false,stencilBuffer:false});
+  const glow=half.clone();
+  const uniforms={source:{value:null},depth:{value:null},field:{value:half.texture},halo:{value:glow.texture},
+    stride:{value:new T.Vector2()},clip:{value:new T.Vector2()},focus:{value:1},bloom:{value:.13}};
+  const vertexShader='varying vec2 uv0;void main(){uv0=uv;gl_Position=vec4(position.xy,0.,1.);}';
+  const pass=code=>new T.ShaderMaterial({
+    uniforms,depthTest:false,depthWrite:false,vertexShader,
     fragmentShader:`
-      uniform sampler2D image,depth;
-      uniform vec2 pixel,clip;
-      uniform float amount;
-      varying vec2 coord;
-      float eyeZ(vec2 at){
-        float d=texture2D(depth,at).r;
+      varying vec2 uv0;
+      uniform sampler2D source,depth,field,halo;
+      uniform vec2 stride,clip;
+      uniform float bloom,focus;
+      float eye(vec2 uv){
+        float d=texture2D(depth,uv).r;
         return clip.x/(1.-d*(1.-clip.x/clip.y));
       }
-      float bounce(float z,vec2 dir){
-        vec2 delta=vec2(z-eyeZ(coord+dir),z-eyeZ(coord-dir))/z;
-        vec2 ramp=smoothstep(vec2(.002),vec2(.022),delta)*(1.-smoothstep(vec2(.035),vec2(.19),abs(delta)));
-        // 仅考虑折角，倾斜平面上的前后深度差互相抵消
-        return max(ramp.x,ramp.y)*smoothstep(.001,.018,delta.x+delta.y);
-      }
-      void main(){
-        float z=eyeZ(coord);
-        vec2 r=pixel*(.009/pixel.y);
-        float occlusion=0.;
-        if(z<48.){
-          occlusion=bounce(z,r*vec2(.61,.19))+bounce(z,r*vec2(-.17,.64))
-            +bounce(z,r*vec2(-1.35,.87))+bounce(z,r*vec2(.85,1.46));
-        }
-        vec3 c=texture2D(image,coord).rgb;
-        vec3 around=(texture2D(image,coord+vec2(pixel.x,0.)).rgb+
-          texture2D(image,coord-vec2(pixel.x,0.)).rgb+
-          texture2D(image,coord+vec2(0.,pixel.y)).rgb+
-          texture2D(image,coord-vec2(0.,pixel.y)).rgb)*.25;
-        c+=clamp((c-around)*.30,vec3(-.034),vec3(.034));
-        c*=1.-.063*occlusion*amount;
-        c=mix(c,c*c*(3.-2.*c),.22);
-        float l=dot(c,vec3(.2126,.7152,.0722));
-        c=mix(c,vec3(l),.065);
-        c+=vec3(-.014,.004,.016)*(1.-l)+vec3(.013,.001,-.011)*l;
-        float grain=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00583))))-.5;
-        gl_FragColor=vec4(c+grain*.012,1.);
-      }`
+      float luma(vec3 c){return dot(c,vec3(.2126,.7152,.0722));}
+    `+code
   });
-  const quad=new T.Mesh(new T.PlaneGeometry(2,2),material);
-  quad.frustumCulled=false;scene.add(quad);
-  let fast=false;
-  function render(stage) {
-    renderer.getDrawingBufferSize(size);
-    // 超高像素密度屏直接在原生多重采样画布上渲染，避免双份显存。
-    if(fast||size.x*size.y>4608000)return direct.render(stage);
-    if(size.x!==target.width||size.y!==target.height){
-      target.setSize(size.x,size.y);
-      uniforms.pixel.value.set(1/size.x,1/size.y);
-      renderer.setRenderTarget(target);
-      fast=gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE;
-      renderer.setRenderTarget(null);
-      if(fast)return direct.render(stage);
+  // 半分辨率计算遮蔽，两端采样抵消连续斜面。半径按视距和视场换算为米。
+  const gather=pass(`
+    float horizon(float z,vec2 dir,float span){
+      vec2 u=vec2(z-eye(uv0+dir),z-eye(uv0-dir))/span;
+      vec2 block=smoothstep(.018,.42,u)*(1.-smoothstep(1.,3.7,u));
+      return max(block.x,block.y)*smoothstep(.008,.30,u.x+u.y);
     }
-    const c=stage.camera;
-    uniforms.clip.value.set(c.near,c.far);
-    renderer.setRenderTarget(target);
-    renderer.render(stage.scene,c);
-    renderer.setRenderTarget(null);
-    renderer.render(scene,ortho);
+    void main(){
+      float z=eye(uv0);
+      vec2 d=.58*stride;
+      vec3 c=(texture2D(source,uv0+d).rgb+texture2D(source,uv0-d).rgb
+        +texture2D(source,uv0+vec2(-d.x,d.y)).rgb+texture2D(source,uv0+vec2(d.x,-d.y)).rgb)*.25;
+      float ao=0.;
+      if(z<42.){
+        float r=clamp(.11*focus/z,2.,.029/stride.y);
+        vec2 s=stride*r;
+        float span=r*z/focus;
+        ao=horizon(z,s*vec2(.21,.13),span*.25)+horizon(z,s*vec2(-.19,.3),span*.355)
+          +horizon(z,s*vec2(.56,-.15),span*.58)+horizon(z,s*vec2(.27,.66),span*.71)
+          +horizon(z,s*vec2(-.58,.72),span*.92)+horizon(z,s*vec2(.98,.36),span*1.04);
+      }
+      gl_FragColor=vec4(c*smoothstep(.57,1.08,luma(c)),ao/6.);
+    }`);
+  // 低分辨率的镜头光晕只采集高光，主画面与文字不参与模糊。
+  const scatter=pass(`
+    void main(){
+      vec3 light=texture2D(field,uv0).rgb;
+      vec2 turn=vec2(.72,.695),delta=vec2(1.,0.);
+      for(int i=0;i<8;i++){
+        vec2 r=delta*stride*clamp(.009/stride.y,5.,22.);
+        light+=texture2D(field,uv0+r).rgb+.6*texture2D(field,uv0+r*2.55).rgb;
+        delta=mat2(turn.x,turn.y,-turn.y,turn.x)*delta;
+      }
+      gl_FragColor=vec4(light/13.8,1.);
+    }`);
+  const finish=pass(`
+    void main(){
+      vec2 x=vec2(stride.x,0.),y=vec2(0.,stride.y);
+      vec3 c=texture2D(source,uv0).rgb;
+      vec3 near=(texture2D(source,uv0+x).rgb+texture2D(source,uv0-x).rgb+
+        texture2D(source,uv0+y).rgb+texture2D(source,uv0-y).rgb)*.25;
+      c+=clamp((c-near)*.31,vec3(-.032),vec3(.032));
+      vec4 local=texture2D(field,uv0);
+      float shade=local.a;
+      if(stride.x>0.00049)shade=.5*local.a+.125*(texture2D(field,uv0+2.*x).a+texture2D(field,uv0-2.*x).a+
+        texture2D(field,uv0+2.*y).a+texture2D(field,uv0-2.*y).a);
+      c*=1.-.54*shade*(1.-smoothstep(.36,.86,luma(c)));
+      vec2 r=stride*7.;
+      vec3 spread;
+      if(stride.x<0.00049)spread=texture2D(halo,uv0).rgb*4.;
+      else spread=texture2D(halo,uv0+r).rgb+texture2D(halo,uv0-r).rgb+
+        texture2D(halo,uv0+vec2(-r.x,r.y)).rgb+texture2D(halo,uv0+vec2(r.x,-r.y)).rgb;
+      c+=bloom*(.21*spread+.16*local.rgb);
+      vec3 over=max(c-.75,vec3(0.));
+      c=min(c,.75)+over/(1.+over*2.25);
+      c=mix(c,c*c*(3.-2.*c),.24);
+      float l=luma(c);
+      c=mix(c,vec3(l),.05);
+      c+=vec3(-.008,.002,.014)*(1.-l)+vec3(.014,.003,-.01)*l;
+      float grain=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00583))))-.5;
+      gl_FragColor=vec4(c+grain*.010,1.);
+    }`);
+  const quad=new T.Mesh(new T.PlaneGeometry(2,2),finish);
+  quad.frustumCulled=false;scene.add(quad);
+  let bypass=false;
+  function render(stage){
+    renderer.getDrawingBufferSize(size);
+    if(bypass)return direct(stage);
+    if(!target||size.x!==target.width||size.y!==target.height){
+      target?.dispose();
+      const pixels=size.x*size.y;
+      const msaa=pixels<4100000&&gl.getParameter(gl.MAX_SAMPLES)>1;
+      const Ctor=msaa?T.WebGLMultisampleRenderTarget:T.WebGLRenderTarget;
+      const hdr=!mobile&&pixels<4100000&&gl.getExtension('EXT_color_buffer_float')
+        &&(!msaa||gl.getInternalformatParameter(gl.RENDERBUFFER,gl.RGBA16F,gl.SAMPLES)?.includes(4));
+      target=new Ctor(size.x,size.y,{
+        minFilter:T.NearestFilter,magFilter:T.NearestFilter,stencilBuffer:false,
+        depthTexture:new T.DepthTexture(size.x,size.y,T.UnsignedIntType),
+        type:hdr?T.HalfFloatType:T.UnsignedByteType
+      });
+      target.samples=msaa?(mobile?2:4):0;
+      renderer.setRenderTarget(target);
+      bypass=gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE;
+      renderer.setRenderTarget(null);
+      if(bypass)return direct(stage);
+      const divide=pixels>3900000?3:2;
+      half.setSize(Math.ceil(size.x/divide),Math.ceil(size.y/divide));
+      glow.setSize(Math.ceil(size.x/6),Math.ceil(size.y/6));
+      uniforms.source.value=target.texture;uniforms.depth.value=target.depthTexture;
+      uniforms.stride.value.set(1/size.x,1/size.y);
+    }
+    uniforms.clip.value.set(stage.camera.near,stage.camera.far);
+    uniforms.focus.value=.5*size.y*stage.camera.projectionMatrix.elements[5];
+    uniforms.bloom.value=stage.probe===probes.get('studio')?.texture ? .18:.135;
+    renderer.setRenderTarget(target);direct(stage);
+    for(const m of [gather,scatter,finish]){
+      quad.material=m;
+      renderer.setRenderTarget(m===gather?half:m===scatter?glow:null);
+      renderer.render(scene,camera);
+    }
   }
-  return {render,dispose(){target.dispose();material.dispose();quad.geometry.dispose()}};
+  return {prepare,render,dispose(){
+    target?.dispose();half.dispose();glow.dispose();
+    for(const m of [gather,scatter,finish])m.dispose();
+    quad.geometry.dispose();clearProbes();
+  }};
 };
