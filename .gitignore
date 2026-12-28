@@ -65,3 +65,12 @@
 /journey/games/*
 !/journey/games/*.js
 !/journey/games/*.css
+!/mj-transfer.js
+!/tests/
+/tests/*
+!/tests/download/
+/tests/download/*
+!/tests/download/run.py
+!/tests/download/zipcheck.py
+!/tests/download/network.test.mjs
+!/tests/download/pack.test.mjs
