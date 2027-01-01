@@ -131,7 +131,7 @@ document.addEventListener('click',e=>{
    catch(e){if(!['SecurityError','NotAllowedError','NotSupportedError'].includes(e.name))throw e}
   }
   if(!(await request('check',{},signal)).ok){reset();throw Error('请重新登录')}
-  const {build}=await moduleFor('pack.js?v=materials5',signal);
+  const {build}=await moduleFor('pack.js?v=materials7',signal);
   if(signal.aborted)throw new DOMException('已取消下载','AbortError');
   const zip=await build(site,readFile,signal,t=>msg.textContent=t,handle,()=>{
    // close 开始后无法保证撤销，明确显示提交阶段。

@@ -21,12 +21,18 @@ for(const z of [0,10.75]){
  walls.push([prev,z,13.35,z+.25]);
 }
 // 坐标顺序为西、北、东、南边。椅凳按收拢位，电视按靠墙停放位。
+// 西墙上柜与试开示意共用毫米尺寸。
+const studyUpper={
+ depth:345,clear:900,bottom:2041.5,top:3710,
+ // 西墙从北往南，打印柜下部较深，上柜门面齐平。单位毫米。
+ runs:[{pitch:490,width:484,count:5},{pitch:415,width:409,count:2}]
+};
 const fit={
  northCab:[7.60,4.25,8.80,4.55],
  books:[3.70,7.41,4.00,10.55],tea:[3.70,6.4,4.15,7.40],
  table:[5.3,7.35,6.15,9.75],sofa:[6.35,7.45,7.11,9.65],coffee:[7.57,8.21,8.03,8.89],eastCab:[9.25,6.65,9.55,7.70],tv:[9.05,7.945,9.55,9.615],
  lowWest:[3.70,1.12,3.975,3.24],lowNorth:[4.025,.25,5.215,.575],
- studySettee:[2.695,.91,3.435,2.39],studyTea:[2.015,.945,2.435,1.365],
+ studySettee:[2.695,.91,3.435,2.39],studyTea:[1.915,.875,2.335,1.295],
  nook:[.48,9.88,3.22,10.68],bedSW:[.29,7.57,2.40,9.07],bedNE:[10.98,1.025,13.08,2.525],bedSE:[10.98,8.20,13.08,9.80],
  toilet:[.524,4.25,.956,4.94],basin:[1.345,4.25,2.005,4.72],wash:[.37,5.55,.97,6.10],fridge:[6.73,3.32,7.45,4],tower:[9.08,10.21,9.48,10.61],files:[.25,3.15,.67,3.95],
  guest:[7.205,6.915,7.935,7.625],
@@ -49,8 +55,8 @@ function ceilingScheme(b){
    extra:[[6.26,.29,6.26,.81],[6.26,3.44,6.26,3.96],[3.75,2.12,3.75,2.33]]},
  {id:'kitchen',name:'厨房',shot:28,rect:[6.625,.25,9.55,4],drop:.25,band:[0,0,0,0],edge:'',
    grid:[.60,.30,4,11],modules:[[2,2,1,0],[4,6,1,2],[3,10,1,0]],extra:[[9.15,.35,9.15,3.90]]},
- {id:'office',name:'西北书房',shot:3,rect:[.25,.25,3.45,4],drop:.14,band:[0,.30,.42,0],edge:'ne',
-   rail:[.91,.995,.91,2.795],extra:[[.55,.71,.55,3.09],[.57,3.18,.57,3.91]]},
+ {id:'office',name:'西北书房',shot:3,rect:[.25,.25,3.45,4],drop:.14,band:[.60,.30,.42,.30],edge:'wnes',
+   task:[.549,.695,.549,3.095],extra:[[.312,.69,.312,3.10],[.612,3.18,.612,3.92]]},
  {id:'sw',name:'西南卧室',shot:13,rect:[.25,6.35,3.45,10.75],drop:.15,band:[.36,.82,0,0],edge:'wn',
    spots:[[1.06,7.095,1.06,6.92],[2.035,7.095,2.035,6.92]],pendant:[1.12,10.105,.52],extra:[[.32,7.23,.32,9.41],[.58,9.856,3.10,9.856]]},
  {id:'ne',name:'东北卧室',shot:15,rect:[9.8,.25,13.10,4],drop:.14,band:[0,0,.36,0],edge:'e',
@@ -136,6 +142,7 @@ function ceilingMarks(c,drawOnDark=false){
  for(const [idx,l] of (c.lines||[]).entries())path(['ne','se','porch'].includes(c.id)?1:0,l,drawOnDark?37:65,line);
  if(c.rings)for(const [x,z,rx,rz] of c.rings)oval(0,x,z,rx,rz,line,'none',drawOnDark?24:35);
  if(c.id==='ne')for(const z of [.824,2.727])oval(2,12.81,z,.086,.086,detail,'#ffefb9',15);
+ if(c.task)path(1,c.task,drawOnDark?31:64,line);
  if(c.rail){path(1,c.rail,drawOnDark?68:114,ink);path(1,c.rail,drawOnDark?27:48,drawOnDark?'#fff9e5':'#ffe1a0')}
  if(c.pendant){const [x,z,w]=c.pendant;oval(1,x,z,w/2,w/2,ink,drawOnDark?'#ffecd0':'#ffdc96')}
  if(c.globes)for(const [x,z,w] of c.globes)oval(0,x,z,w/2,w/2,ink,'#ffefb9',14);
@@ -537,12 +544,6 @@ up(()=>{
    const bottom=['ne','se'].includes(c.id)?H-.038:h;
    batten(line,bottom+.013,.064,.036,c.id==='porch'?metal:0xc4b8a7);
    batten(line,bottom-.007,.037,.005,c.id==='porch'?strip:lens);
-  }
-  if(c.id==='office'){
-   const [x,z,,s]=c.rail;
-   for(const v of [z+.205,s-.205])wire(x,v,3.076);
-   batten(c.rail,3.08,.068,.065,oak);batten([x,z+.03,x,s-.03],3.046,.042,.005,lens);
-   batten(c.rail,3.115,.04,.005,strip)
   }
   if(c.id==='sw'){
    const [x,z,w]=c.pendant;
@@ -1082,24 +1083,48 @@ for(let j=0;j<22;j++){
  for(let k=0;k<3;k++)box(x,y+.012*k,1.922,.014,.009,w,0x484744)
 }
 for(const sign of [-1,1]){
- round(1.419,.549,1.922+sign*.26,.035,.293,.035,metal);
- soft(1.39,.704,1.922+sign*.26,.249,.039,.074,.032,0x242425);
+ // 扶手收低至 680，推进桌底时避开桌板。
+ round(1.419,.528,1.922+sign*.26,.035,.25,.035,metal);
+ soft(1.39,.6605,1.922+sign*.26,.249,.039,.074,.032,0x242425);
 }
 soft(1.739,1.276,1.922,.048,.057,.481,.023,metal);
 soft(1.65,.586,1.922,.086,.156,.397,.04,metal);
+const studyDoors=[];
 up(()=>{
  box(.27,1.19,1.895,.036,.88,2.45,0xb49d86);
  box(.312,.777,1.895,.028,.016,2.41,light);
- box(.419,1.663,1.895,.338,.042,2.45,oak);box(.549,1.637,1.895,.021,.012,2.40,light);
+ box(.419,1.663,1.895,.338,.042,2.45,oak);
+ // 层板前沿为 x=588，出光轴后退 39。挡光条不伸进上柜门扇范围。
+ batten(scheme.find(c=>c.id==='office').task,1.637,.021,.012,light);
+ box(.581,1.631,1.895,.014,.022,2.45,oak);
  box(.288,1.862,1.895,.073,.379,2.45,0x966c4b);
- for(const z of [.686,3.103])box(.42,1.863,z,.35,.398,.03,oak);
+ for(const z of [.686,3.103])box(.42,1.86275,z,.35,.3575,.03,oak);
  for(const s of [.814,1.245,2.265])books(.45,1.685,s,7);
  for(let i=0;i<3;i++)box(.438,1.707+i*.042,1.717,.161,.038,.263,i===1?leather:white);
- for(let i=0;i<5;i++){
-  box(.419,2.895,.915+.49*i,.352,1.707,.484,plaster);
-  box(.592,2.893,.67+.49*i,.003,1.70,.006,0xa88f73);
+ const {depth,bottom,top:doorTop,runs}=studyUpper;
+ const [wall,start,,deskEnd]=fit.desk, end=fit.files[3],face=wall+depth/1000;
+ const soffit=H-scheme.find(c=>c.id==='office').drop;
+ const thick=.018,inside=face-wall-thick,h=(doorTop-bottom)/1000,mid=(doorTop+bottom)/2000;
+ // 50 毫米顶封，门板上方留 3 毫米阴缝。中间顶面不装灯。
+ block([wall,start,face-.004,end],doorTop/1000+.003,soffit,plaster);
+ block([wall,start,face-.012,end],doorTop/1000-.002,doorTop/1000+.004,oak);
+ for(const [index,{pitch,count,width}] of runs.entries()){
+  const from=index===0?start:deskEnd, span=pitch*count/1000,center=from+span/2;
+  box(wall+.009,mid,center,.018,h,span,ash);
+  for(let i=0;i<=count;i++){
+   const z=from+pitch*i/1000;
+   box(wall+inside/2,mid,z+(i===0?.009:i===count?-.009:0),inside,h,.018,oak);
+   if(i===count)break;
+   const hinge=z+(pitch+width)/2000;
+   const leaf=box(face-thick/2,mid,z+pitch/2000,thick,h,width/1000,plaster);
+   studyDoors.push({leaf,face,hinge});
+   if(index===1)box(face-thick/2,1.878,z+pitch/2000,thick,.317,width/1000,plaster);
+  }
+  for(const y of [bottom/1000+.009,2.465,2.895,3.325,doorTop/1000-.009]){
+   box(wall+inside/2,y,center,inside,thick,span,oak)
+  }
  }
- box(.572,2.035,1.895,.026,.013,2.40,light);
+ box(.549,2.022,1.895,.021,.012,2.40,light);
  for(let i=0;i<3;i++){
   box(.449,1.723+i*.084,2.021,.156-i*.019,.067,.167-i*.025,ash);
   box(.449,1.765+i*.084,2.021,.206-i*.022,.023,.216-i*.022,dark)
@@ -1171,8 +1196,10 @@ up(()=>{
  print(3.723,1.682,.596,.697,1.585,1,0x78644c,0xb6a282)
 });
 // 书房东墙预留入门回转区。小茶几错开办公椅后退路线。
-upholstery.sofa(3.065,1.65,1.48,.74,-1,2,0xa8ad8e);pedestal(2.225,1.155,.325,.415,dark);
-teacup(2.225,.44,1.155);
+upholstery.sofa(3.065,1.65,1.48,.74,-1,2,0xa8ad8e);
+const [teaW,teaN,teaE,teaS]=fit.studyTea,teaX=(teaW+teaE)/2,teaZ=(teaN+teaS)/2;
+pedestal(teaX,teaZ,(teaE-teaW)/1.27,.415,dark);
+teacup(teaX,.44,teaZ);
 up(()=>print(3.426,1.65,.884,.848,1.694,-1,0x646953,0xb7ad85));
 plant(3.136,0,.63,.102,.923);
 // 三间卧室，东侧两间的衣柜沿原有凹位布置。西南窗下榻面压低至 420。
@@ -1311,9 +1338,14 @@ for(const [id,[l,n,r,s]] of Object.entries(splits))up(()=>{
 block([.25,3.15,.658,3.95],.05,.78,oak);
 for(const y of [.18,.438,.678])box(.665,y,3.55,.021,.231,.774,ash);
 box(.31,1.30,3.55,.084,1.04,.796,oak);box(.46,.793,3.55,.42,.032,.80,oak);
-for(const z of [3.16,3.94])box(.446,1.311,z,.39,1.026,.023,oak);
+for(const z of [3.16,3.94])box(.446,1.257,z,.39,.916,.023,oak);
 soft(.476,.905,3.55,.252,.192,.39,.025,white);box(.62,.895,3.55,.021,.049,.31,metal);
-up(()=>{box(.463,2.245,3.55,.394,1.042,.795,plaster);
+up(()=>{
+ // 柜侧用同色收口板接南墙，原打印格高度不变。
+ block([.25,3.12,.57,3.95],1.717,2.041,ash);
+ block([.25,3.95,.592,4],1.718,3.76,plaster);
+ block([.25,3.952,.64,4],.776,1.717,oak);
+ block([.25,3.952,.658,4],.052,.776,oak);
  for(const y of [1.259,1.701]){box(.449,y,3.55,.395,.031,.792,oak);box(.612,y-.019,3.55,.011,.009,.741,light)}
  books(.505,1.279,3.276,6)});
 
@@ -1463,7 +1495,7 @@ for(const layer of [base,high,ground])for(const mesh of layer.children){
 for(const g of [base,high,garden,ground]){
  const groups=new Map();
  for(const obj of g.children){
-  if(obj.material.transparent||bathLeaf.includes(obj))continue;
+  if(obj.material.transparent||bathLeaf.includes(obj)||studyDoors.some(d=>d.leaf===obj))continue;
   if(!groups.has(obj.material))groups.set(obj.material,[]);
   groups.get(obj.material).push(obj)
  }
@@ -1499,12 +1531,13 @@ tileMat.onBeforeCompile=shader=>{
  'vec2 reflectionUV=vScreen.xy/vScreen.w*vec2(.5,-.5)+.5;gl_FragColor.rgb=mix(gl_FragColor.rgb,texture2D(floorView,reflectionUV).rgb,floorMix);\n#include <tonemapping_fragment>');
 };
 // 真实光照与摆放仍然由室内模型计算。外景只出现在外围植被之后。
-const surfaceAssets=window.mjSurfaces||{};
 const controller=new AbortController();
 let distantView;
-function loadSurface(name,apply){
- const src=surfaceAssets[name]||'img/'+name+'.jpg';
- if(location.protocol==='file:'&&!surfaceAssets[name])return;
+async function loadSurface(name,apply){
+ if(localLibrary)await libraryReady;
+ if(controller.signal.aborted)return;
+ const src=window.mjSurfaces?.[name]||(fromDisk?null:'img/'+name+'.jpg');
+ if(!src)return;
  new T.TextureLoader().load(src,t=>{
    if(controller.signal.aborted){t.dispose();return}
    apply(t);draw();
@@ -1536,6 +1569,7 @@ let top=true,night=false,yaw=.15,pitch=.99,dist=16.8,px=8.15,pz=9.83,eye=1.58,fo
 const focus=new T.Vector3(6.675,0,6.74),keys=new Set();
 function draw(){
  if(!enabled)return;
+ syncDoorControl();
  if(distantView)distantView.material.color.setHex(night?0x132037:0xfffaf0);
  high.visible=garden.visible=!top;scene.background=top?tint:night?new T.Color(0x152434):sky;
  strip.color.set(night?0xffdda6:0xfff6de);lens.color.set(night?0x252421:0xfff2cc);ambient.intensity=top?.72:night?.34:.61;sun.intensity=top?.46:night?.018:.82;
@@ -1561,7 +1595,45 @@ function resize(){if(enabled&&canvas.clientWidth&&canvas.clientHeight){
  const ratio=Math.min(Math.max(1.5,devicePixelRatio),2,Math.sqrt(3000000/(w*h)));
  if(renderer.getPixelRatio()!==ratio)renderer.setPixelRatio(ratio);
  renderer.setSize(w,h,false);reflection.setSize(Math.min(1080,w),Math.min(780,h));draw()}}
-let bathClosed=false;
+let bathClosed=false,studyOpen=false,doorAngle=0,doorFrame=0;
+const inStudy=()=>!top&&px>=.25&&px<=3.45&&pz>=.25&&pz<=4;
+function syncDoorControl(){
+ const button=$('bathToggle'),study=inStudy(),pressed=study?studyOpen:bathClosed;
+ const label=study?(studyOpen?'合上书房上柜':'试开书房上柜'):(bathClosed?'打开卫浴门':'合上卫浴门');
+ if(button.textContent!==label){
+  button.textContent=label;button.setAttribute('aria-pressed',String(pressed))
+ }
+}
+function setStudyAngle(angle){
+ doorAngle=angle;
+ const sin=Math.sin(angle),cos=Math.cos(angle);
+ for(const {leaf,face,hinge} of studyDoors){
+  const a=leaf.scale.x/2,b=leaf.scale.z/2;
+  leaf.position.x=face-a*cos+b*sin;leaf.position.z=hinge-a*sin-b*cos;
+  leaf.rotation.y=-angle
+ }
+ renderer.shadowMap.needsUpdate=true
+}
+function tryStudyDoors(){
+ studyOpen=!studyOpen;
+ cancelAnimationFrame(doorFrame);
+ if(studyOpen){
+  // 窄屏从沙发上方正看西墙，给最左侧打印柜的门扇留出取景空间。
+  if(cam.aspect<.85){
+   px=3.38;pz=2.38;eye=1.37;yaw=-Math.PI/2;pitch=.36;fov=86
+  }else{
+   px=3.25;pz=2.745;eye=1.70;yaw=Math.atan2(.61-px,pz-2.195);pitch=.393;fov=cam.aspect<1.16?83:66
+  }
+ }
+ const from=doorAngle,to=studyOpen?Math.PI/2:0,start=performance.now();
+ const duration=window.matchMedia('(prefers-reduced-motion: reduce)').matches?0:600;
+ const tick=now=>{
+  const t=duration?Math.min(1,Math.max(0,(now-start)/duration)):1;
+  setStudyAngle(from+(to-from)*t*t*(3-2*t));draw();
+  if(t<1&&enabled)doorFrame=requestAnimationFrame(tick)
+ };
+ tick(start)
+}
 const slidePos=bathLeaf.map(o=>o.position.z);
 // 推门前检查人的位置，避免刚穿门时闭合，门板与碰撞边界同步。
 function doorState(close,force=false){
@@ -1569,11 +1641,10 @@ function doorState(close,force=false){
  bathClosed=close;
  renderer.shadowMap.needsUpdate=true;
  bathLeaf.forEach((o,k)=>o.position.z=slidePos[k]+(close?.886:0));
- $('bathToggle').textContent=close?'打开卫浴门':'合上卫浴门';
- $('bathToggle').setAttribute('aria-pressed',String(close));
  draw();return true;
 }
 function go(i){
+ cancelAnimationFrame(doorFrame);studyOpen=false;if(doorAngle)setStudyAngle(0);
  viewpoint=i;top=i<0;night=nightMode||i===5;keys.clear();doorState([17,18,23].includes(i),true);
  if(top){yaw=-.24;pitch=1.07;dist=19.1}
  else{
@@ -1632,8 +1703,8 @@ function lookUp(id){
  // 在门外和体量小的房间也保留正向镜头，不调整房间边界。
  resize()
 }
-return {lookUp,open(i){enabled=true;go(i)},close(){enabled=false;keys.clear()},go,zoom,step,toggleDoor(){return doorState(!bathClosed)},isB,free,
- dispose(){enabled=false;keys.clear();cancelAnimationFrame(frameId);controller.abort();observer.disconnect();
+return {lookUp,inStudy,tryStudyDoors,open(i){enabled=true;go(i)},close(){enabled=false;cancelAnimationFrame(doorFrame);keys.clear()},go,zoom,step,toggleDoor(){return doorState(!bathClosed)},isB,free,
+ dispose(){enabled=false;keys.clear();cancelAnimationFrame(doorFrame);cancelAnimationFrame(frameId);controller.abort();observer.disconnect();
  scene.traverse(o=>{o.geometry?.dispose();o.material?.map?.dispose();o.material?.dispose()});contacts?.dispose();sun.shadow.map?.dispose();reflection.dispose();renderer.dispose()}};
 }
 
@@ -1658,9 +1729,11 @@ const stories={
  2:['两面低柜，窗前留光','餐桌向东让出西侧浅柜。西墙上方以一张小画和一盏壁灯留白，北面矮柜只做到固定窗边。',
  ['柜体和餐桌','西柜约 2120 × 275 × 770，北柜约 1190 × 325 × 790。北侧连窗门窗台 990，台面比窗台低约 200。桌面约 1350 × 750，四把椅子收拢摆放。'],
  ['门的开合','冰箱在厨房南排西端，宽 720、深 680、高 1900。北门右侧开启区留空。厨房移门按 2550 跨度演示，两侧的玻璃酒柜深约 320，靠墙外放。此处要优先复核实际门垛、桌椅拉出量与轨道长度。']],
- 3:['独处，也能招待朋友','沿西墙办公，东墙安排浅橄榄双人位和一张圆几。东墙挂机与沙发、挂画同轴，机身中心距地约 2960，出风朝西。茶几靠北窗一侧，椅子可以向后滑。门扇内开一侧不放家具。',
+ 3:['独处，也能招待朋友','沿西墙办公，东墙安排浅橄榄双人位和一张圆几。东墙挂机与沙发、挂画同轴，机身中心距地约 2960，出风朝西。圆几靠北窗，距沙发前沿 360。椅子向后滑时，圆几避开椅轮。南侧留给房门内开。',
  ['两种坐姿','书桌 2450 × 750，双人位约 1480 × 740，圆几直径约 420。西墙南端靠主机布置 800 宽的文件柜与开放打印层，柜门朝东，南墙只留入口和空墙，桌面左侧是主机，右侧是台灯。坐下时北窗在右手边。'],
- ['光与声音','西墙用柔和背板、可调层板灯，局部工作光建议 3500K、Ra≥90。窗帘预留遮光衬，布艺坐垫和靠包吸收部分反射声。']],
+ ['柜门前留空','西墙上柜齐顶，书桌上方五扇门各宽约 484，打印柜上方两扇各宽约 409。上柜深 345，门顶高 3710，上方留 50 收口。按平开 90° 核对，距西墙 900 以内的柜门前方不设悬挂灯具。高柜只放轻、少用的物件，常用书和文件放开放格与抽屉。'],
+ ['桌前与窗边','桌板下净高约 704，扶手收低至 680 再推入。打印格按设备开盖、出纸和接线后的尺寸复尺。北窗使用遮光衬，挂机导风避开办公椅。'],
+ ['光与声音','层板下的灯藏在挡光条后，桌面用可调台灯补光。工作光建议 3500 K、Ra≥90。软包和窗帘减少反射声。']],
  4:['七步上廊','有顶敞廊保留两根柱。鞋柜、钥匙盘和换鞋凳都在门外，入口改放两盆绿植，取消穿衣镜。',
  ['开门回家','南门中间两扇向内开，两侧为固定玻璃。鞋柜长约 1200、深 330、高 870，底部留灯。'],
  ['现场确认','七级台阶按现场说明，单级高度 150、深度 300 暂作示意。门外柜体需根据风雨覆盖范围选材。']],
@@ -1738,10 +1811,10 @@ function schedule(){
  put('north','北窗备餐台','餐厨',870,'暖白石英石 · 哑光门板','整段窗前备餐，低于 900 窗台。',28);
  put('south','南侧水槽柜','餐厨',870,'浅灰石英石 · 不锈钢槽','接冰箱东侧，水槽位置沿用原方案。',27);
  put('hob','东侧灶台','餐厨',870,'暖白石英石 · 黑色灶具','中部双灶，浅木上柜下藏排烟机。',28,'',fit.hob,true);
- put('desk','西墙电脑桌','书房',750,oak,'桌下走线槽，主机置左，窗帘遮光。',21,'',fit.desk,true);
+ put('desk','西墙电脑桌','书房',750,oak,'上柜深 345，五扇门各宽 484，门顶高 3710。层板下嵌柔光，线槽避开膝部和扶手。',21,'',fit.desk,true);
  put('studySettee','书房双人位','书房',875,'鼠尾草绿棉麻 · 白蜡木脚','靠东墙会客，避开南侧门扇。',11,'sofa',fit.studySettee,true);
- put('studyTea','窗边圆几','书房',325,wal,'桌面直径约 420。',11,'coffee');
- put('files','打印与文件柜','书房',2770,ivory,'办公桌左端留 30 收口。下部三抽、中部开放打印层和灯带，上柜收设备与档案。',25,'books',fit.files,true);
+ put('studyTea','窗边圆几','书房',440,wal,'直径 420，距沙发前沿 360，偏向窗侧。',11,'coffee');
+ put('files','打印与文件柜','书房',3760,ivory,'下柜 800 × 420，桌侧留 30。上柜 830 × 345，两扇门各宽 409，顶封 50。复核出纸、接线与开盖空间。',25,'books',fit.files,true);
  put('nook','窗边榻榻米','卧室',420,'浅木抽屉 · 米麻垫','西南房。榻面低于南窗台约 80，抽屉开启与窗户防护须复核。',14);
  for(const [id,name,v,clr] of [['bedNE','东北',15,'灰青'],['bedSE','东南',16,'陶粉'],['bedSW','西南',13,'鼠尾草绿']])put(id,name+'卧床','卧室',1030,'浅木床架 · '+clr+'床尾巾','含床头外框，床垫长 2000，床面高约 480。',v,'',fit[id],true);
  for(const [id,name,box,v] of [['ne','东北',[11.25,4.45,13.1,5.05],26],['se','东南',[11.25,5.30,13.1,5.9],32],['sw','西南',[.25,6.35,2.35,6.9],30]]){
@@ -1761,7 +1834,7 @@ function schedule(){
  Object.entries(splits).forEach(([id,box],i)=>put(id,names[i]+'壁挂空调',i===0?'书房':i<4?'卧室':'餐厨',310,'暖白哑光外壳', (i===0?'东墙沙发与挂画上方，出风朝西。':i===5?'选易清洁的厨房专用机，避开灶具。':'')+'挂装中心约 2960，管线位置以实测为准。',[11,30,15,16,6,27][i],'',box,box[2]-box[0]<.5));
  for(const [i,[x,z]] of [[1.39,1.922],[4.54,1.91],[5.665,1.91],[4.54,2.54],[5.665,2.54],...(isB?[]:[[5.1,8.105],[5.1,8.99]])].entries()){
   const a=i?.205:.325;
-  put('chair'+i,i?(i<5?'餐椅 '+i:'阅读椅 '+(i-4)):'人体工学椅',!i?'书房':i<5?'餐厨':'客厅',i?780:1300,i?'浅木 · 编织坐面':'深灰网布 · 黑色脚架',i?'图示为收拢位置。':'滚轮下方铺硬质透明保护垫。',!i?21:i<5?6:1,i?'':'chair',[x-a,z-a,x+a,z+a]);
+  put('chair'+i,i?(i<5?'餐椅 '+i:'阅读椅 '+(i-4)):'人体工学椅',!i?'书房':i<5?'餐厨':'客厅',i?780:1300,i?'浅木 · 编织坐面':'深灰网布 · 黑色脚架',i?'图示为收拢位置。':'选可降扶手，收低至 680 后试推入桌下。滚轮下铺硬质透明保护垫。',!i?21:i<5?6:1,i?'':'chair',[x-a,z-a,x+a,z+a]);
  }
  const lampX=isB?5.12:6.47,lampZ=isB?9.91:7.35;
  put('floorLamp','落地灯','客厅',isB?1564:1502,'炭黑金属 · 暖白柔光罩','图示为底座占位，灯臂上方留空。',8,'',[lampX-.125,lampZ-.125,lampX+.125,lampZ+.125]);
@@ -2110,6 +2183,29 @@ function sofaOptions(pick=isB?1:4){
 
 // ui.js
 const $=id=>document.getElementById(id);
+// Chrome 不能把 file: 图片直接交给 WebGL。工程复用旁边的全套素材，
+// 会员包使用自身目录，两者都只在切换机位时加载一张全景。
+const fromDisk=location.protocol==='file:';
+const localLibrary=fromDisk && document.currentScript.dataset.library;
+function readTextureScript(name){
+ return new Promise((resolve,reject)=>{
+  const script=document.createElement('script');
+  script.src=(localLibrary||'./')+'js/'+name+'.js';
+  script.onload=()=>{script.remove();resolve(script.dataset.pano)};
+  script.onerror=()=>{script.remove();reject(new Error('缺少离线素材 '+name))};
+  document.head.append(script)
+ })
+}
+const libraryReady=localLibrary && readTextureScript('surfaces').then(()=>{
+ const index=localLibrary+'全部素材.html';
+ const home=document.querySelector('.studio-home');
+ home.href=index;home.title='返回全部素材';home.setAttribute('aria-label','原木家宅，返回全部素材');
+ home.querySelector('.back-label').lastChild.textContent='全部素材';
+ document.querySelector('.resources a').href=index+'#6';
+ const drawings=document.querySelector('.design-link');
+ drawings.href=index+'#7';drawings.firstChild.textContent='设计图纸 ';
+ return true
+},()=>false);
 const icons={lighting:'M10 2h4m-2 0v6m-8 8a8 8 0 0 1 16 0H4m5 0a3 3 0 0 0 6 0M4 20l-1 1m17-1 1 1m-9 0v1',
  pano:'M2 5Q12 9 22 5V18Q12 14 2 18ZM6 21q6 3 12 0m-2-2 2 2-1 2M12 2v2',map:'M2 21V5l12-3v9h8v10H2ZM7 14h2',cube:'M12 1.75 22 7.4v9.3L12 22 2 16.7V7.4L12 1.75ZM2 7.4l10 5.5 10-5.5M12 13v9',book:'M12 6C9 3 6 3 1.5 5v15c4-2.5 7-2.5 10.5.2 3.5-2.7 6.5-2.7 10.5-.2V5C18 3 15 3 12 6v14',full:'M8 2H2v6m14-6h6v6M2 16v6h6m8 0h6v-6',prev:'m16 3-9 9 9 9',next:'m8 3 9 9-9 9',plus:'M17.5 10a7.7 7.7 0 1 1-15.4 0 7.7 7.7 0 1 1 15.4 0ZM15.5 15.5 22 22M6.4 10h6.8M9.8 6.6v6.8',minus:'M17.5 10a7.7 7.7 0 1 1-15.4 0 7.7 7.7 0 1 1 15.4 0ZM15.5 15.5 22 22M6.4 10h6.8',hide:'M4 20 20 4M5 16Q2.5 14 1 12q5-8 14-6m4 2q2.5 2 4 4-5 8-14 6M9 13a3.2 3.2 0 0 1 4-4m2 2a3.2 3.2 0 0 1-4 4',play:'M5 3.6q0-2 1.8-1l14 8.6q1.1.8 0 1.6l-14 8.6q-1.8 1-1.8-1Z',pause:'M7 3v18m10 0V3',exit:'M5 5l14 14M5 19 19 5',diagonal:'M4 20 20 4M5 4h15v15'};
 function icon(n){return '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><path d="'+icons[n]+'"/></svg>'}
@@ -2141,7 +2237,7 @@ let zoomTime=0,current=0,playing=null,zoom=1,dx=0,dy=0,drag=null,house;
 const panel=$('panel'),scene=$('scene'),viewer=$('viewer'),photo=$('photo');
 const numbers=i=>String(i+1).padStart(2,'0');
 function download(url,name){
- if(name.endsWith('.svg'))return window.mjExport(()=>saveFile(url,name));
+ if(name.endsWith('.svg')&&!(localLibrary&&window.mjSurfaces))return window.mjExport(()=>saveFile(url,name));
  saveFile(url,name)
 }
 function saveFile(url,name){const link=document.createElement('a');link.href=url;link.download=name;link.click()}
@@ -2227,6 +2323,12 @@ function detail(){
  $('inside').onclick=()=>openModel(current);$('save').onclick=()=>download(photos[current],'原木-'+(nightMode?'夜景-':'日景-')+titles[current]+'.webp');
  $('paired').textContent='对应模型全景';
  $('paired').onclick=()=>openPano(current)
+ if(localLibrary)libraryReady.then(ready=>{
+  const button=$('details').querySelector('[data-mj-pack]');
+  if(!ready||!button)return;
+  button.removeAttribute('data-mj-pack');button.textContent='查看全部素材';
+  button.onclick=()=>location.href=localLibrary+'全部素材.html'
+ })
 }
 $('notes').onclick=$('detail').onclick=detail;
 $('sofaChoice').onclick=()=>sofaOptions();
@@ -2240,7 +2342,15 @@ function openModel(i){
  $('views').querySelectorAll('button').forEach(b=>{b.classList.toggle('active',+b.dataset.view===i);if(+b.dataset.view===i)$('views').scrollLeft=b.offsetLeft-($('views').clientWidth-b.offsetWidth)/2});
  }catch(err){console.error(err);$('modelHelp').textContent='当前浏览器未能启动 WebGL，请在 Safari 或 Chrome 中打开。平面图和照片仍可浏览。'}
 }
-$('bathToggle').onclick=()=>{const help=$('modelHelp');if(!house.toggleDoor())help.textContent='请先离开门扇行程，再关闭移门';else help.textContent='卫浴门已切换 · 拖动转向，按方向键行走'};
+$('bathToggle').onclick=()=>{
+ if(!house)return;
+ const help=$('modelHelp');
+ if(house.inStudy()){
+  house.tryStudyDoors();
+  help.textContent='书房七扇上柜门 · 90° 平开示意，五金待复核';
+  return
+ }
+ if(!house.toggleDoor())help.textContent='请先离开门扇行程，再关闭移门';else help.textContent='卫浴门已切换 · 拖动转向，按方向键行走'};
 for(const i of [-1,...order]){
  const n=i===-1?'全屋':titles[i];
  const b=document.createElement('button');b.textContent=n;b.dataset.view=i;b.onclick=()=>openModel(i);$('views').append(b)
@@ -2333,7 +2443,15 @@ function makePano(){
   r.render(s,camera)
  }
  function resize(){if(!active||!cv.clientWidth)return;camera.aspect=cv.clientWidth/cv.clientHeight;r.setSize(cv.clientWidth,cv.clientHeight,false);draw()}
- const loading=new T.TextureLoader();
+ const loader=new T.TextureLoader();
+ async function loadPano(src){
+  if(!fromDisk)return loader.loadAsync(src);
+  const key=src.split('/').pop().slice(0,3);
+  if(!/^[AB]\d{2}$/.test(key))throw new Error('全景机位无效');
+  const data=await readTextureScript(key);
+  if(!data)throw new Error('全景数据为空');
+  return loader.loadAsync(data)
+ }
  function setSpin(value){
   spin=value;cancelAnimationFrame(frame);
   $('sPlay').innerHTML=icon(spin?'pause':'play');
@@ -2355,7 +2473,7 @@ function makePano(){
   $('otherScene').hidden=!alternatives.includes(k);
   $('otherScene').textContent=isB?'改看阅读起居':'改看大桌围坐';
   [...$('stops').children].forEach((b,i)=>{b.classList.toggle('active',k===+b.dataset.view);if(k===+b.dataset.view)$('stops').scrollLeft=b.offsetLeft-($('stops').clientWidth-b.offsetWidth)/2});
-  loading.load(v.src,texture=>{
+  loadPano(v.src).then(texture=>{
    if(req!==id||!active){texture.dispose();return}
    panoUniforms.picture.value?.dispose();
    if(modern)texture.wrapS=T.RepeatWrapping;
@@ -2366,7 +2484,11 @@ function makePano(){
    shell.visible=true;resize();
    $('hint').textContent=texture.image.width+' × '+texture.image.height+'  ·  拖动环视，双指或滚轮缩放';
    hideTimer=setTimeout(()=>$('hint').hidden=true,4200)
-  },undefined,()=>{if(req===id&&active)$('hint').textContent='全景未能打开，请切换视点重试。'})
+  },()=>{
+   if(req!==id||!active)return;
+   $('hint').textContent=localLibrary?'未找到全景，请将「明境-原木家宅-全套素材」完整解压到 official 同级目录后重新打开。':
+     fromDisk?'全景文件缺失或损坏，请完整解压素材包后重新打开。':'全景未能打开，请切换视点重试。'
+  })
  }
  function scale(z){zoom=clamp(zoom*z,31,94);draw()}
  const dist=()=>{let [a,b]=[...touches.values()];return Math.max(2,Math.hypot(a[0]-b[0],a[1]-b[1]))};
@@ -2414,10 +2536,10 @@ function lightingBrief(c,b){
   '按 2925 × 3750 试排，600 × 300 整板，东西边各收 262.5，南北边各收 225。三块灯板均为 600 × 300。暂按下吊 250，烟管、检修位和完成面高度待复测。',
   ['备菜与水槽灯板','东侧柜底补光','灶前灯板'],[['备餐',100,90,90],['清洁',100,100,100],['取水',22,0,0]]],
  office:[
-  '屏幕前有光，身后留静','工作 3500 K · 休闲 3000 K',
-  '西墙书桌上悬一支上下出光的木色线灯，顺着屏幕前缘走。光线沿北窗转向东墙沙发，避开空调出风口。电竞时关闭桌上直射光，保留背光与低亮层板。',
-  '北边吊宽 300，东边宽 420，均下吊 140。线灯长 1800，距西墙 660，底面约距地 3045。选无可视频闪、带遮光格的上下分控款，显示器调好俯角后再定吊点。',
-  ['窗侧与沙发回光','桌上双向线灯','背光与层板'],[['办公',46,90,50],['会客',75,25,40],['电竞',0,0,18]]],
+  '吊顶回光，书架补光','工作 3500 K · 休闲 3000 K',
+  '四边浅吊顶围成一圈，灯带藏在内沿，中央留白。打印柜上方补两扇门，和书桌上方五扇门齐平。阅读时打开层板灯和台灯，看屏幕时调低工作灯。',
+  '边吊西宽 600、东宽 420、南北各宽 300，下吊 140，底高 3760。门顶高 3710，留 50 收口。柜门平开 90° 最远距西墙 829，柜前 900 内不设吊点。层板灯轴距前沿 39。',
+  ['四周灯槽回光','层板下工作灯','背光与展示格'],[['办公',65,85,35],['会客',80,15,45],['观影',20,0,18]]],
  sw:[
   '窗边一盏纸月','3000 K · 夜灯 2700 K',
   '吊灯只放在榻榻米西端，坐在另一端喝茶、看书。西侧灯槽替床头画留出一面柔光，衣柜前两盏深杯灯朝柜门偏转，床面上方留空。',
@@ -2490,9 +2612,41 @@ function lightingPlan(c,b,levels){
 }
 function lampPhotoKey(c,b){return c.id==='living'?(b?'B':'A')+c.id:c.id}
 function lightHome(i){return ({2:'dining',27:'kitchen',28:'kitchen',6:'dining',3:'office',10:'office',11:'office',20:'office',21:'office',25:'office',7:'hall',29:'hall',4:'porch',19:'porch',13:'sw',14:'sw',30:'sw',15:'ne',26:'ne',16:'se',32:'se',17:'bath',18:'bath',23:'bath'})[i]||'living'}
+// 西墙置于图的上方，北在右。按同侧单轴平开示意，未计把手突出和铰链偏移。
+function studyDoorDrawing(angle){
+ const {depth,clear,runs}=studyUpper;
+ const rad=angle*Math.PI/180;
+ const reachOf=width=>Math.round(depth+width*Math.sin(rad));
+ const [desk,printer]=runs,reach=reachOf(desk.width);
+ const scale=820/runs.reduce((sum,r)=>sum+r.pitch*r.count,0);
+ const y=102+depth*scale,edge=102+clear*scale;
+ const label=(x,y,s,sz,fill='#f8edda',anchor='middle')=>'<text x="'+x+'" y="'+y+'" text-anchor="'+anchor+'" font-size="'+sz+'" fill="'+fill+'">'+s+'</text>';
+ let svg='<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="书房上柜开到'+angle+'度，书桌门端距墙约'+reach+'毫米，打印柜门端距墙约'+reachOf(printer.width)+'毫米" viewBox="0 0 960 600" font-family="sans-serif">'+
+  '<rect width="960" height="600" fill="#232824"/>'+
+  label(66,65,'西墙上柜　/　俯视',34,'#fff3db','start')+label(890,63,'北 →　　单位 mm',25,'#d3c6b3','end')+
+  '<path d="M70 95H890" stroke="#d8cab1" stroke-width="9"/>';
+ // 俯视图北在右，较窄的两扇打印柜门排在左侧。
+ let left=70;
+ for(const {count,pitch,width} of [printer,desk])for(let i=0;i<count;i++){
+  const x=left+(pitch-width)*scale/2,radius=width*scale;
+  svg+='<rect x="'+left+'" y="102" width="'+pitch*scale+'" height="'+depth*scale+'" fill="#514537" stroke="#ae9576" stroke-width="2"/>'+
+   label(left+pitch*scale/2,155,(width===printer.width?'印':'桌')+(i+1),27,'#ead8bb')+
+   '<g transform="translate('+x+' '+y+')"><path d="M0 0H'+radius+' A'+radius+' '+radius+' 0 0 1 0 '+radius+'Z" fill="#f2d19a" fill-opacity=".06" stroke="#b19e81" stroke-width="2.4" stroke-dasharray="7 6"/>'+
+   '<path d="M0 0H'+radius+'" stroke="#ffcf80" stroke-width="8" transform="rotate('+angle+')"/><circle r="7" fill="#f9e9c8"/></g>';
+  left+=pitch*scale;
+ }
+ svg+='<path d="M70 '+edge+'H890" stroke="#92d4bb" stroke-width="3" stroke-dasharray="15 8"/>'+
+  label(480,edge+43,'距西墙 '+clear+' 以内不设吊灯',28,'#a9e1cb');
+ [['门扇位置','门宽','门端距墙','距预留线'],['打印柜',printer.width,reachOf(printer.width),clear-reachOf(printer.width)],['书桌',desk.width,reach,clear-reach]].forEach((row,j)=>{
+  row.forEach((v,i)=>svg+=label(156+i*215,432+j*63,v,j===0?27:33,j===0?'#d7cbb7':i===3?'#a9e1cb':'#ffda9f'))
+ });
+ return svg+'</svg>'
+}
 // 同一套图文同时供看房 H5 和独立灯光图册使用。房间切换不改变看房页的座位选择。
 function showLighting(wanted,mode='photo',b=isB,active=0){
  const rooms=ceilingScheme(b),c=rooms.find(row=>row.id===wanted)||rooms[0];
+ if(mode==='swing'&&c.id!=='office')mode='photo';
+ let angle=90;
  const spec=lightingBrief(c,b),idx=rooms.indexOf(c),key=lampPhotoKey(c,b);
  const solo=typeof standaloneLights!=='undefined',root=document.getElementById('lampBook')||document.createElement('dialog');
  if(!root.id){
@@ -2504,21 +2658,33 @@ function showLighting(wanted,mode='photo',b=isB,active=0){
  const btn=(name,attr,on)=>'<button type="button" '+attr+(on===undefined?'':' aria-pressed="'+on+'"')+'>'+name+'</button>';
  const roomTabs=rooms.map((room,i)=>btn(room.name,'data-lroom="'+room.id+'"',idx===i)).join('');
  root.innerHTML='<div class="lbHead"><b>原木<span> / </span>吊顶灯光</b><div class="lbLayouts">'+btn('阅读起居','data-lb="a"',!b)+btn('大桌围坐','data-lb="b"',b)+'</div>'+(solo?'':btn('×','id="lbClose" aria-label="返回看房"'))+'</div>'+
- '<div class="lbRooms">'+roomTabs+'</div><div class="lbPage"><div class="lbLeft"><div class="lbPhoto" id="lbStage"></div><div class="lbSwitch">'+btn('写实效果','data-lmode="photo"',mode==='photo')+btn('模型核位','data-lmode="model"',mode==='model')+btn('分组试灯','data-lmode="plan"',mode==='plan')+btn('放大 ↗','id="lbZoom"')+'</div><div class="lbTip" id="lbTip"></div></div>'+
+ '<div class="lbRooms">'+roomTabs+'</div><div class="lbPage"><div class="lbLeft"><div class="lbPhoto" id="lbStage"></div><div class="lbSwitch">'+btn('写实效果','data-lmode="photo"',mode==='photo')+btn('模型核位','data-lmode="model"',mode==='model')+btn('分组试灯','data-lmode="plan"',mode==='plan')+(c.id==='office'?btn('柜门试开','data-lmode="swing"',mode==='swing'):'')+btn('放大 ↗','id="lbZoom"')+'</div><div class="lbTip" id="lbTip"></div></div>'+
  '<div class="lbSide"><div class="lbKicker">'+String(idx+1).padStart(2,'0')+'　/　'+c.name+(c.grid?' · 集成吊顶':'')+'　·　'+spec.kelvin+'</div><h2>'+spec.heading+'</h2><p>'+spec.idea+'</p><div class="lbRule"></div><div class="lbFlex"><h4>场景调光</h4><small>点击查看灯位变化</small></div><div class="lbPresets">'+spec.presets.map(([title],i)=>btn(title,'data-lpreset="'+i+'"',active===i)).join('')+'</div><div class="lbControls">'+spec.zones.map((name,i)=>'<label><span>'+name+'</span><input type="range" min="0" max="100" value="'+values[i]+'" aria-label="'+name+'亮度" data-lrow="'+i+'"><output>'+values[i]+'%</output></label>').join('')+'</div>'+
  '<div class="lbRule"></div><h4>尺寸与定位　<span>mm</span></h4><p>'+spec.dimensions+'</p><small>层高 3900，建议 Ra≥90。图示为设计尺寸和调光起点，净高、梁位、风口与开孔待现场复核。</small><div class="lbActions">'+(!solo&&typeof createHouse==='function'?btn('仰视漫游','id="lbWalk"'):'')+(c.grid?btn('保存排板图','id="lbSheet"'):'')+(solo?'':btn('全屋灯位图','id="lbWhole"'))+btn('下一间 · '+rooms[(idx+1)%rooms.length].name,'id="lbNext"')+'</div></div></div>';
  const q=sel=>root.querySelector(sel),each=(sel,fn)=>root.querySelectorAll(sel).forEach(fn);
+ if(c.id==='office')q('.lbSwitch').style.cssText='flex-wrap:wrap;gap:0 clamp(6px,2.2vw,20px)';
  function switchMode(m){
   mode=m;
   each('[data-lmode]',el=>el.setAttribute('aria-pressed',el.dataset.lmode===m));
   const stage=q('#lbStage');stage.classList.toggle('planOn',m==='plan');
-  if(m==='plan'){
+  if(m==='swing'){
+   const tip=q('#lbTip');
+   tip.innerHTML='<label style="display:flex;align-items:center;gap:12px;color:var(--accent);margin:8px 0">开门角度<input type="range" min="0" max="90" value="'+angle+'" aria-label="开门角度" style="flex:1;min-width:0;accent-color:var(--accent)"><output style="min-width:3em;text-align:right"></output></label>按同侧平开估算。现场还要复核铰链、拉手、收口及门板厚度。';
+   const slider=tip.querySelector('input');
+   slider.oninput=()=>{
+    angle=slider.valueAsNumber;
+    tip.querySelector('output').textContent=angle+'°';
+    stage.innerHTML=studyDoorDrawing(angle)
+   };
+   slider.oninput();
+   if(stage.getBoundingClientRect().top<q('.lbHead').getBoundingClientRect().bottom)root.scrollTop=0
+  }else if(m==='plan'){
    stage.innerHTML=lightingPlan(c,b,values);
    q('#lbTip').textContent='上北下南　·　拖动滑杆预览亮灯分组，亮度示意不代表实测照度。'
   }else{
    const img=new Image();img.alt=c.name+(m==='photo'?'照明效果图':'模型仰视图');img.src=lampAssets[key][m];
    stage.replaceChildren(img);
-   q('#lbTip').textContent=m==='photo'?'傍晚照明效果　·　灯具位置以模型和灯位图为准。':'Blender 固定机位　·　核对灯具与柜体、窗帘和家具的位置。'
+   q('#lbTip').textContent=m==='photo'?(c.id==='office'?'傍晚照明示意　·　上柜左二右五，门缝和灯位请对照模型与图纸。':'傍晚照明效果　·　灯具位置以模型和灯位图为准。'):'模型固定机位　·　核对灯具与柜体、窗帘和家具的位置。'
   }
  }
  function zoom(on){
@@ -2564,6 +2730,9 @@ if(typeof document!=='undefined'){
   const [id,layout]=location.hash.slice(1).split('-');showLighting(id,'photo',layout!=='A')
  }else{
   $('lighting').onclick=()=>showLighting(lightHome(current));
-  if(route.get('mode')==='lights')showLighting(route.get('room')||lightHome(current))
+  if(route.get('mode')==='lights'){
+   const room=route.get('room')||lightHome(current),tab=route.get('tab');
+   showLighting(room,room==='office'&&['swing','model'].includes(tab)?tab:'photo')
+  }
  }
 }
